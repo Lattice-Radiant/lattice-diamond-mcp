@@ -425,3 +425,12 @@ def test_open_project_leaves_a_recovery_file_of_the_same_project(server_session,
 def test_open_project_without_a_recovery_file_has_no_recovery_warning(server_session, ldf_project):
     result = server.diamond_open_project(str(ldf_project))
     assert not any("recovery file" in w for w in result.get("warnings", []))
+
+
+def test_handshake_reports_this_packages_version_not_the_sdks():
+    """serverInfo.version is lattice-diamond-mcp's own version, not the mcp SDK's fallback."""
+    import importlib.metadata
+    ours = importlib.metadata.version("lattice-diamond-mcp")
+    assert server.mcp._mcp_server.version == ours
+    assert server.mcp._mcp_server.create_initialization_options().server_version == ours
+    assert ours != importlib.metadata.version("mcp")

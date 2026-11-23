@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import functools
+import importlib.metadata
 import logging
 import os
 import re
@@ -166,6 +167,22 @@ mcp = FastMCP(
         "failed flow stage read 'output', 'warnings' and 'hints' in the response before retrying."
     ),
 )
+
+
+def _package_version() -> Optional[str]:
+    """This package's version, or None when it is not installed as a distribution."""
+    try:
+        return importlib.metadata.version("lattice-diamond-mcp")
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+# The MCP handshake carries serverInfo.version, and it is the one place a client can learn which
+# build it is talking to. FastMCP's constructor takes no version, and the low-level server falls
+# back to the version of the `mcp` package, so without this the handshake reports the SDK's
+# version as if it were ours. Setting it on the wrapped server is how that fallback is overridden.
+if _package_version() is not None:
+    mcp._mcp_server.version = _package_version()
 
 
 # MCP tool hints (ToolAnnotations) and titles, per MCP_Req_Radiant_integration.md.
