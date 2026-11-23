@@ -7,19 +7,19 @@ Exposes Lattice Diamond FPGA design operations as MCP tools via FastMCP. All
 tools communicate through one persistent DiamondSession (a Diamond Tcl console
 process). Tools are organised into these groups:
 
-    Session management:  start_diamond, stop_diamond, get_session_status,
+    Session management:  start_diamond, stop_diamond, diamond_get_session_status,
                          detect_diamond_installations, get_diamond_config,
-                         configure_diamond, check_environment
-    Project:             open_project, close_project, create_project,
+                         configure_diamond, diamond_check_environment
+    Project:             diamond_open_project, diamond_close_project, create_project,
                          save_project, get_project_info, add_sources,
-                         remove_sources, set_target_device, set_synthesis_tool,
+                         remove_sources, diamond_set_target_device, diamond_set_synthesis_tool,
                          get_strategy_option, set_strategy_option
-    Flow:                compile_project, run_flow, run_synthesis, run_translate,
-                         run_map, run_par, run_timing_analysis, run_export,
+    Flow:                diamond_compile_project, run_flow, diamond_run_synthesis, run_translate,
+                         diamond_run_map, diamond_run_par, run_timing_analysis, diamond_run_export,
                          generate_bitstream
     Reports:             list_reports, get_timing_summary, get_resource_usage,
-                         read_report
-    Escape hatch:        run_tcl
+                         diamond_read_report
+    Escape hatch:        diamond_run_tcl
 
 All tools return a JSON-serialisable dict:
     { "success": bool, "output": str, "warnings": list[str], "elapsed_ms": float,
@@ -74,7 +74,7 @@ _NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CLOSE_COMMAND_RE = re.compile(r"(?:^|[;\s\[{])prj_project\s+close\b")
 _SYNTHESIS_TOOLS = ("lse", "synplify", "precision")
 
-# Flow stages run in order by compile_project.
+# Flow stages run in order by diamond_compile_project.
 _COMPILE_STAGES = ("Synthesis", "Translate", "Map", "PAR")
 
 
@@ -114,7 +114,7 @@ def _ensure_started() -> tuple[DiamondSession, Optional[str]]:
     if previous:
         return session, (
             f"The previous Diamond console ended ({previous}); a new session was started. "
-            "Any open project was closed - reopen it with open_project."
+            "Any open project was closed - reopen it with diamond_open_project."
         )
     return session, None
 
@@ -153,18 +153,24 @@ mcp = FastMCP(
     log_level="WARNING",
     lifespan=_lifespan,
     instructions=(
-        "Lattice Diamond FPGA flow automation. Typical sequence: check_environment, "
-        "open_project (or create_project), compile_project or the individual run_* tools, "
-        "then get_timing_summary and get_resource_usage. The Diamond console starts "
-        "automatically on first use. After a failed flow stage read 'output', 'warnings' "
-        "and 'hints' in the response before retrying."
+        "Lattice Diamond FPGA flow automation. Use this server, not Radiant or lattice-prompt "
+        "build tools, for every Diamond-era device family: ECP5 and ECP5-5G (LFE5U/LFE5UM), "
+        "MachXO2 (LCMXO2), MachXO3L/LF/D (LCMXO3), Mach-NX, MachXO, LatticeECP3, LatticeECP2/M, "
+        "LatticeXP2, CrossLink (LIF-MD6000), CrossLinkPlus (LIF-MDF6000) and Platform Manager, "
+        "and for any project stored as a Diamond .ldf file. Radiant, not Diamond, implements "
+        "Nexus (Certus-NX, CertusPro-NX, CrossLink-NX, MachXO5-NX, Certus-N2), Avant, MachXO4 "
+        "and iCE40 UltraPlus; do not open those projects here. "
+        "Typical sequence: diamond_check_environment, diamond_open_project (or create_project), "
+        "diamond_compile_project or the individual diamond_run_* tools, then get_timing_summary "
+        "and get_resource_usage. The Diamond console starts automatically on first use. After a "
+        "failed flow stage read 'output', 'warnings' and 'hints' in the response before retrying."
     ),
 )
 
 
 # MCP tool hints (ToolAnnotations) and titles, per MCP_Req_Radiant_integration.md.
 # Every tool declares all four hints. This server runs the Diamond console locally,
-# so openWorldHint is False except for run_tcl, which can run anything.
+# so openWorldHint is False except for diamond_run_tcl, which can run anything.
 READ_LOCAL = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 WRITE_ADDITIVE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
 WRITE_SETTING = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -228,29 +234,29 @@ def _truncate(text: str, limit: int = _MAX_OUTPUT_CHARS) -> str:
 _HINT_RULES = (
     (
         "Project is not loaded",
-        "No project is open in the Diamond session. Call open_project first.",
+        "No project is open in the Diamond session. Call diamond_open_project first.",
     ),
     (
         "software has expired",
         "A tool in this Diamond installation has expired (typically the bundled Synplify). "
         "Use a newer installation (detect_diamond_installations, configure_diamond), or switch "
-        "the project to the Lattice Synthesis Engine with set_synthesis_tool('lse').",
+        "the project to the Lattice Synthesis Engine with diamond_set_synthesis_tool('lse').",
     ),
     (
         "Error in reading project file",
         "Diamond could not load the project. Common causes: a device or package that this Diamond "
-        "version does not support (compare get_project_info 'device' with get_session_status "
+        "version does not support (compare get_project_info 'device' with diamond_get_session_status "
         "'diamond_version'), or a project file written by a newer release.",
     ),
     (
         "is invalid device or not supported",
         "The device name is not valid for this Diamond version. Use a full part name such as "
-        "LCMXO3LF-6900C-5BG256C and check the version with get_session_status.",
+        "LCMXO3LF-6900C-5BG256C and check the version with diamond_get_session_status.",
     ),
     (
         "Cannot find",
         "A source file named in the project does not exist. Linux paths are case sensitive; "
-        "open_project reports mismatched letter case under 'preflight'.",
+        "diamond_open_project reports mismatched letter case under 'preflight'.",
     ),
     (
         "not a valid milestone name",
@@ -263,7 +269,7 @@ _HINT_RULES = (
     ),
     (
         "Current project is not closed",
-        "A project is already open. Use open_project, which closes it first, or close_project.",
+        "A project is already open. Use diamond_open_project, which closes it first, or diamond_close_project.",
     ),
 )
 
@@ -349,7 +355,7 @@ def _console_path_problem(path: str) -> Optional[str]:
     return None
 
 
-# ---- which files read_report may open ---------------------------------------------------------
+# ---- which files diamond_read_report may open ---------------------------------------------------------
 
 _REPORT_ROOTS: set[Path] = set()
 _MAX_REPORT_FILE_BYTES = 256 * 1024 * 1024
@@ -357,7 +363,7 @@ _READ_CHUNK_CHARS = 1 << 20
 
 
 def _allow_project_reports(project_path: str) -> None:
-    """Remember a project's folder, and its implementation folders, as places read_report may read."""
+    """Remember a project's folder, and its implementation folders, as places diamond_read_report may read."""
     try:
         info = prj.parse_ldf(project_path)
     except prj.ProjectFileError:
@@ -436,7 +442,7 @@ def stop_diamond() -> dict:
 
 
 @_tool(title="Show Diamond session status", annotations=READ_LOCAL)
-def get_session_status(log_lines: int = 50) -> dict:
+def diamond_get_session_status(log_lines: int = 50) -> dict:
     """
     Return session health: is_running, diamond_version, current_project, commands_run, errors, last_exit (why a previous console died) and the console log tail.
 
@@ -487,7 +493,7 @@ def configure_diamond(
 
 
 @_tool(title="Check Diamond environment", annotations=READ_LOCAL)
-def check_environment() -> dict:
+def diamond_check_environment() -> dict:
     """Check that Diamond can be started: executable resolved and present, license configured, version. Run this first when something fails to start."""
     resolved = resolve_diamond_path()
     checks = []
@@ -549,7 +555,7 @@ def check_environment() -> dict:
 # =============================================================================
 
 @_tool(title="Open Diamond project", annotations=CHANGE_LOCAL)
-def open_project(project_path: str, implementation: Optional[str] = None) -> dict:
+def diamond_open_project(project_path: str, implementation: Optional[str] = None) -> dict:
     """
     Open a Diamond project (.ldf). Any project that is already open is closed first (unsaved changes are lost). Checks the project file first and reports missing source files (including letter-case mismatches) under 'preflight'.
 
@@ -607,7 +613,7 @@ def open_project(project_path: str, implementation: Optional[str] = None) -> dic
 
 
 @_tool(title="Close Diamond project", annotations=CHANGE_LOCAL)
-def close_project() -> dict:
+def diamond_close_project() -> dict:
     """Close the currently open project WITHOUT saving (call save_project first to keep changes). Implemented by restarting the Diamond console, because Diamond's own close command intermittently crashes it."""
     session = _get_session()
     if not session.is_running:
@@ -773,7 +779,7 @@ def remove_sources(
 
 
 @_tool(title="Change Diamond target device", annotations=WRITE_SETTING)
-def set_target_device(part: str) -> dict:
+def diamond_set_target_device(part: str) -> dict:
     """
     Change the target device of the open project and return the resulting device information.
 
@@ -784,7 +790,7 @@ def set_target_device(part: str) -> dict:
 
 
 @_tool(title="Choose Diamond synthesis tool", annotations=WRITE_SETTING)
-def set_synthesis_tool(tool: str, implementation: Optional[str] = None) -> dict:
+def diamond_set_synthesis_tool(tool: str, implementation: Optional[str] = None) -> dict:
     """
     Set the synthesis tool for an implementation of the open project.
 
@@ -883,7 +889,7 @@ def run_flow(
 
 
 @_tool(title="Synthesize Diamond design", annotations=RUN_LOCAL)
-def run_synthesis(implementation: Optional[str] = None, force: str = "none") -> dict:
+def diamond_run_synthesis(implementation: Optional[str] = None, force: str = "none") -> dict:
     """
     Run the Synthesis stage (Synplify, LSE or Precision, per the project) on the open project.
 
@@ -907,7 +913,7 @@ def run_translate(implementation: Optional[str] = None, force: str = "none") -> 
 
 
 @_tool(title="Map Diamond design", annotations=RUN_LOCAL)
-def run_map(implementation: Optional[str] = None, force: str = "none") -> dict:
+def diamond_run_map(implementation: Optional[str] = None, force: str = "none") -> dict:
     """
     Run the Map stage on the open project.
 
@@ -919,7 +925,7 @@ def run_map(implementation: Optional[str] = None, force: str = "none") -> dict:
 
 
 @_tool(title="Place & route Diamond design", annotations=RUN_LOCAL)
-def run_par(implementation: Optional[str] = None, force: str = "none") -> dict:
+def diamond_run_par(implementation: Optional[str] = None, force: str = "none") -> dict:
     """
     Run Place and Route on the open project. Produces the .par and .twr reports.
 
@@ -946,7 +952,7 @@ def run_timing_analysis(implementation: Optional[str] = None, force: str = "none
 
 
 @_tool(title="Run Diamond export stage", annotations=RUN_LOCAL)
-def run_export(implementation: Optional[str] = None, force: str = "none") -> dict:
+def diamond_run_export(implementation: Optional[str] = None, force: str = "none") -> dict:
     """
     Run the Export milestone. With default strategy settings this does NOT write a bitstream or JEDEC file; use generate_bitstream for that.
 
@@ -1014,7 +1020,7 @@ def _timing_summary(path: str, implementation: Optional[str]) -> dict:
 
 
 @_tool(title="Compile Diamond project", annotations=RUN_LOCAL)
-def compile_project(
+def diamond_compile_project(
     project_path: str,
     implementation: Optional[str] = None,
     force: bool = False,
@@ -1042,7 +1048,7 @@ def compile_project(
             missing_files=blocking,
         )
 
-    opened = open_project(path, implementation)
+    opened = diamond_open_project(path, implementation)
     stages = [{"stage": "open", "success": opened["success"], "elapsed_ms": opened["elapsed_ms"]}]
     if not opened["success"]:
         opened["stages"] = stages
@@ -1122,7 +1128,7 @@ def get_timing_summary(project_path: Optional[str] = None, implementation: Optio
     except prj.ProjectFileError as exc:
         return _error_dict(str(exc))
     if not summary:
-        return _error_dict("No PAR or timing report found. Run run_par first.")
+        return _error_dict("No PAR or timing report found. Run diamond_run_par first.")
     return _ok_dict("Timing summary.", timing=summary)
 
 
@@ -1143,12 +1149,12 @@ def get_resource_usage(project_path: Optional[str] = None, implementation: Optio
     except prj.ProjectFileError as exc:
         return _error_dict(str(exc))
     if not resources:
-        return _error_dict("No map report found. Run run_map first.")
+        return _error_dict("No map report found. Run diamond_run_map first.")
     return _ok_dict("Resource usage.", **resources)
 
 
 @_tool(title="Read Diamond report file", annotations=READ_LOCAL)
-def read_report(file_path: str, offset: int = 0, max_chars: int = _MAX_REPORT_CHARS, tail: bool = False) -> dict:
+def diamond_read_report(file_path: str, offset: int = 0, max_chars: int = _MAX_REPORT_CHARS, tail: bool = False) -> dict:
     """
     Read a text report or log file (.par, .twr, .mrp, .srr, .srf, .log, .rpt, .pad, .htm, ...). Use list_reports to find files.
 
@@ -1168,8 +1174,8 @@ def read_report(file_path: str, offset: int = 0, max_chars: int = _MAX_REPORT_CH
     real = path.resolve()  # follows links, so a link inside a project cannot lead out of it
     if not any(_is_within(real, root) for root in _REPORT_ROOTS):
         return _error_dict(
-            "read_report only reads files inside a project that has been opened or queried in this "
-            "session. Open the project (open_project) or call list_reports with its project_path first."
+            "diamond_read_report only reads files inside a project that has been opened or queried in this "
+            "session. Open the project (diamond_open_project) or call list_reports with its project_path first."
         )
     if real.stat().st_size > _MAX_REPORT_FILE_BYTES:
         return _error_dict(f"File is larger than {_MAX_REPORT_FILE_BYTES // (1024 * 1024)} MB and is not read.")
@@ -1189,9 +1195,9 @@ def read_report(file_path: str, offset: int = 0, max_chars: int = _MAX_REPORT_CH
 # =============================================================================
 
 @_tool(title="Run Diamond Tcl command", annotations=RUN_ANYTHING)
-def run_tcl(command: str, timeout: Optional[float] = None) -> dict:
+def diamond_run_tcl(command: str, timeout: Optional[float] = None) -> dict:
     """
-    Run arbitrary Tcl in the live Diamond console (any prj_* command, or plain Tcl). Multi-line scripts are supported. Prefer the dedicated tools; use this for commands they do not cover. Commands containing 'prj_project close' are refused because they can crash Diamond; use close_project.
+    Run arbitrary Tcl in the live Diamond console (any prj_* command, or plain Tcl). Multi-line scripts are supported. Prefer the dedicated tools; use this for commands they do not cover. Commands containing 'prj_project close' are refused because they can crash Diamond; use diamond_close_project.
 
     Args:
         command: Tcl to run.
@@ -1206,9 +1212,9 @@ def run_tcl(command: str, timeout: Optional[float] = None) -> dict:
                 "refused", tool=current_tool.get(), command=command, reason="prj_project close"
             )
         return _error_dict(
-            "Refused: 'prj_project close' intermittently crashes Diamond. Use close_project, "
+            "Refused: 'prj_project close' intermittently crashes Diamond. Use diamond_close_project, "
             "which closes the project by restarting the console.",
-            hints=["Call close_project instead (save_project first to keep changes)."],
+            hints=["Call diamond_close_project instead (save_project first to keep changes)."],
         )
     return _run(command, timeout=timeout)
 

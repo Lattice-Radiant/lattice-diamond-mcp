@@ -50,7 +50,7 @@ def isolated_home(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_readable_report_roots():
-    """read_report may only read inside projects seen in the current test."""
+    """diamond_read_report may only read inside projects seen in the current test."""
     server._REPORT_ROOTS.clear()
     yield
     server._REPORT_ROOTS.clear()

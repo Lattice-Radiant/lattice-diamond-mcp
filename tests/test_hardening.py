@@ -12,7 +12,7 @@ from diamond_mcp import config, project as prj, server
 SRC = Path(__file__).resolve().parents[1] / "src"
 
 
-# ------------------------------------------------------------------ read_report
+# ------------------------------------------------------------------ diamond_read_report
 
 @pytest.fixture
 def reports_dir(ldf_project):
@@ -23,7 +23,7 @@ def reports_dir(ldf_project):
 
 def test_read_report_refuses_before_any_project_is_known(ldf_project, reports_dir):
     (reports_dir / "a.par").write_text("report")
-    result = server.read_report(str(reports_dir / "a.par"))
+    result = server.diamond_read_report(str(reports_dir / "a.par"))
     assert not result["success"] and "inside a project" in result["output"]
 
 
@@ -32,12 +32,12 @@ def test_read_report_allows_files_of_a_project_once_it_is_known(ldf_project, rep
     (reports_dir / "a.par").write_text("report text")
     path = str(ldf_project)
     {
-        "open": lambda: server.open_project(path),
+        "open": lambda: server.diamond_open_project(path),
         "info": lambda: server.get_project_info(path),
         "list": lambda: server.list_reports(path),
         "timing": lambda: server.get_timing_summary(path),
     }[registering_call]()
-    result = server.read_report(str(reports_dir / "a.par"))
+    result = server.diamond_read_report(str(reports_dir / "a.par"))
     assert result["success"] and result["output"] == "report text"
 
 
@@ -45,7 +45,7 @@ def test_read_report_refuses_a_file_outside_the_project(ldf_project, tmp_path_fa
     outside = tmp_path_factory.mktemp("elsewhere") / "secret.log"
     outside.write_text("not a report of this project")
     server.get_project_info(str(ldf_project))
-    result = server.read_report(str(outside))
+    result = server.diamond_read_report(str(outside))
     assert not result["success"] and "inside a project" in result["output"]
 
 
@@ -55,7 +55,7 @@ def test_read_report_does_not_follow_a_link_out_of_the_project(ldf_project, tmp_
     outside.write_text("secret")
     (ldf_project.parent / "link.log").symlink_to(outside)
     server.get_project_info(str(ldf_project))
-    assert not server.read_report(str(ldf_project.parent / "link.log"))["success"]
+    assert not server.diamond_read_report(str(ldf_project.parent / "link.log"))["success"]
 
 
 def test_a_project_file_cannot_widen_the_readable_area(ldf_project, tmp_path_factory):
@@ -63,7 +63,7 @@ def test_a_project_file_cannot_widen_the_readable_area(ldf_project, tmp_path_fac
     (outside / "secret.log").write_text("secret")
     ldf_project.write_text(ldf_project.read_text().replace('dir="impl1"', 'dir="%s"' % outside.as_posix()))
     server.get_project_info(str(ldf_project))
-    assert not server.read_report(str(outside / "secret.log"))["success"]
+    assert not server.diamond_read_report(str(outside / "secret.log"))["success"]
     assert Path(ldf_project.parent).resolve() in server._REPORT_ROOTS
     assert outside.resolve() not in server._REPORT_ROOTS
 
@@ -73,7 +73,7 @@ def test_read_report_refuses_a_file_over_the_size_cap(ldf_project, monkeypatch):
     big.write_text("x" * 100)
     server.get_project_info(str(ldf_project))
     monkeypatch.setattr(server, "_MAX_REPORT_FILE_BYTES", 50)
-    result = server.read_report(str(big))
+    result = server.diamond_read_report(str(big))
     assert not result["success"] and "larger than" in result["output"]
 
 
@@ -97,7 +97,7 @@ def test_read_report_pages_through_a_file_larger_than_one_chunk(ldf_project, mon
     seen = ""
     offset = 0
     while True:
-        page = server.read_report(str(log), offset=offset, max_chars=100)
+        page = server.diamond_read_report(str(log), offset=offset, max_chars=100)
         seen += page["output"]
         if not page["has_more"]:
             break

@@ -269,7 +269,7 @@ def test_the_smoke_test_passes_against_the_real_server(tmp_path):
     wrapper.write_text('#!/bin/sh\nPYTHONPATH="%s" exec "%s" -m diamond_mcp "$@"\n' % (REPO / "src", sys.executable))
     wrapper.chmod(0o755)
     names = smoke.mcp_smoke_test(wrapper)
-    assert len(names) >= smoke.MIN_TOOLS and "compile_project" in names
+    assert len(names) >= smoke.MIN_TOOLS and "diamond_compile_project" in names
 
 
 @posix_only

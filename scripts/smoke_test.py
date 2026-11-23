@@ -9,7 +9,7 @@ Talk MCP to an installed Lattice Diamond MCP server and check that it answers.
 PROGRAM is what a client would start: for the embedded packages the bundled Python (`python.exe` on Windows,
 `bin/python3.12` on Linux) with `--args "-I -m diamond_mcp"`. The script checks that `--help` describes the server,
 then speaks JSON-RPC over stdio: initialize, tools/list (at least MIN_TOOLS tools including the core ones) and a
-get_session_status call. A hung or misbehaving program fails cleanly (exit status 1, never a traceback).
+diamond_get_session_status call. A hung or misbehaving program fails cleanly (exit status 1, never a traceback).
 
 Standard library only (Python 3.8 or later).
 """
@@ -26,7 +26,7 @@ from pathlib import Path
 
 MIN_TOOLS = 30
 SMOKE_TIMEOUT_S = 180
-REQUIRED_TOOLS = {"compile_project", "run_tcl", "open_project"}
+REQUIRED_TOOLS = {"diamond_compile_project", "diamond_run_tcl", "diamond_open_project"}
 
 
 class SmokeError(Exception):
@@ -92,9 +92,9 @@ def mcp_smoke_test(program, args=()):
         names = [tool["name"] for tool in exchange(2, "tools/list")["tools"]]
         if len(names) < MIN_TOOLS or not REQUIRED_TOOLS <= set(names):
             raise SmokeError("tools/list returned %d tools (%s ...)" % (len(names), ", ".join(names[:5])))
-        status = exchange(3, "tools/call", {"name": "get_session_status", "arguments": {"log_lines": 0}})
+        status = exchange(3, "tools/call", {"name": "diamond_get_session_status", "arguments": {"log_lines": 0}})
         if status.get("isError"):
-            raise SmokeError("get_session_status failed: %s" % status)
+            raise SmokeError("diamond_get_session_status failed: %s" % status)
     finally:
         watchdog.cancel()
         try:

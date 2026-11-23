@@ -23,12 +23,12 @@ def read_log(path) -> list[dict]:
 
 def test_record_writes_one_json_object_per_line(tmp_path):
     log = AuditLog(str(tmp_path / "a.log"))
-    log.record("command", id="x1", command="puts hello", tool="run_tcl")
+    log.record("command", id="x1", command="puts hello", tool="diamond_run_tcl")
     log.record("result", id="x1", success=True)
     entries = read_log(log.path)
     assert [e["event"] for e in entries] == ["command", "result"]
     first = entries[0]
-    assert first["command"] == "puts hello" and first["tool"] == "run_tcl"
+    assert first["command"] == "puts hello" and first["tool"] == "diamond_run_tcl"
     assert first["session"] == log.session_id
     assert first["pid"] == os.getpid()
     assert first["user"]
@@ -203,34 +203,34 @@ def audited_server(fake_exe, tmp_path):
 @needs_tclsh
 def test_commands_carry_the_mcp_tool_name(audited_server):
     sess, log = audited_server
-    asyncio.run(server.mcp.call_tool("run_tcl", {"command": "expr {1+1}"}))
+    asyncio.run(server.mcp.call_tool("diamond_run_tcl", {"command": "expr {1+1}"}))
     command = next(e for e in read_log(log.path) if e["event"] == "command")
-    assert command["tool"] == "run_tcl" and command["command"] == "expr {1+1}"
+    assert command["tool"] == "diamond_run_tcl" and command["command"] == "expr {1+1}"
 
 
 @needs_tclsh
 def test_nested_calls_are_attributed_to_the_outer_tool(audited_server, ldf_project):
     sess, log = audited_server
-    asyncio.run(server.mcp.call_tool("compile_project", {"project_path": str(ldf_project)}))
+    asyncio.run(server.mcp.call_tool("diamond_compile_project", {"project_path": str(ldf_project)}))
     commands = [e for e in read_log(log.path) if e["event"] == "command"]
     assert len(commands) >= 5
-    assert {e["tool"] for e in commands} == {"compile_project"}
+    assert {e["tool"] for e in commands} == {"diamond_compile_project"}
     assert any("prj_run Synthesis" in e["command"] for e in commands)
 
 
 @needs_tclsh
 def test_direct_calls_have_no_tool_name_and_context_resets(audited_server):
     sess, log = audited_server
-    server.run_tcl("expr 1")
+    server.diamond_run_tcl("expr 1")
     assert "tool" not in next(e for e in read_log(log.path) if e["event"] == "command")
-    asyncio.run(server.mcp.call_tool("run_tcl", {"command": "expr 2"}))
+    asyncio.run(server.mcp.call_tool("diamond_run_tcl", {"command": "expr 2"}))
     assert current_tool.get() is None
 
 
 @needs_tclsh
 def test_refused_close_command_is_audited(audited_server):
     sess, log = audited_server
-    server.run_tcl("prj_project close")
+    server.diamond_run_tcl("prj_project close")
     refused = next(e for e in read_log(log.path) if e["event"] == "refused")
     assert refused["command"] == "prj_project close" and "close" in refused["reason"]
     assert not any(e["event"] == "command" for e in read_log(log.path))  # never reached Diamond
@@ -239,8 +239,8 @@ def test_refused_close_command_is_audited(audited_server):
 @needs_tclsh
 def test_dedicated_tools_audit_the_exact_tcl_they_send(audited_server, ldf_project):
     sess, log = audited_server
-    server.open_project(str(ldf_project))
-    server.set_target_device("LCMXO3LF-6900C-5BG256C")
+    server.diamond_open_project(str(ldf_project))
+    server.diamond_set_target_device("LCMXO3LF-6900C-5BG256C")
     sent = [e["command"] for e in read_log(log.path) if e["event"] == "command"]
     assert any(c.startswith("prj_dev set -part {LCMXO3LF-6900C-5BG256C}") for c in sent)
 
@@ -307,8 +307,8 @@ def test_get_config_info_reports_audit_location(tmp_path, monkeypatch):
 def test_check_environment_reports_audit_state(tmp_path, monkeypatch, fake_exe):
     monkeypatch.setenv("DIAMOND_EXE", fake_exe)
     monkeypatch.setenv("DIAMOND_MCP_AUDIT_LOG", str(tmp_path / "new" / "x.log"))
-    audit_check = next(c for c in server.check_environment()["checks"] if c["name"] == "audit_log")
+    audit_check = next(c for c in server.diamond_check_environment()["checks"] if c["name"] == "audit_log")
     assert audit_check["status"] == "ok"
     monkeypatch.setenv("DIAMOND_MCP_AUDIT_LOG", "off")
-    audit_check = next(c for c in server.check_environment()["checks"] if c["name"] == "audit_log")
+    audit_check = next(c for c in server.diamond_check_environment()["checks"] if c["name"] == "audit_log")
     assert audit_check["status"] == "warning" and "disabled" in audit_check["detail"]

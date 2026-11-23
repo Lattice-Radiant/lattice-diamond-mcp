@@ -10,7 +10,7 @@ Compile Diamond projects from the design-migration repository through the MCP se
     python scripts/run_design_tests.py --family all --out results/
 
 Every design is copied to a scratch folder first, so the originals are never modified. Each design gets a fresh
-Diamond session and one call to the server's compile_project tool (open, Synthesis, Translate, Map, PAR, Bitgen).
+Diamond session and one call to the server's diamond_compile_project tool (open, Synthesis, Translate, Map, PAR, Bitgen).
 The summary (summary.md, results.json) is meant to be pasted into docs/Test_Summary.md.
 
 Families are taken from the device in the .ldf: xo2 (LCMXO2), xo3 (LCMXO3L, LCMXO3LF, LAMXO3LF), xo3d (LCMXO3D),
@@ -113,7 +113,7 @@ def run_one(design, work, args):
         shutil.copytree(root, target / root.name)
         ldf = target / root.name / design["ldf"].relative_to(root)
         server._set_session(None)
-        result = server.compile_project(str(ldf), bitstream=not args.no_bitstream, timeout=args.timeout)
+        result = server.diamond_compile_project(str(ldf), bitstream=not args.no_bitstream, timeout=args.timeout)
         row["success"] = bool(result.get("success"))
         row["stages"] = {s["stage"]: ("ok" if s["success"] else "FAILED") for s in result.get("stages", [])}
         if row["success"]:

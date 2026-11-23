@@ -45,8 +45,8 @@ Internal policy: no company policy document or policy number is referenced by th
 - Flow tools: individual stages, full compile, bitstream generation and verification, export, timing analysis, failure reporting and hints.
 - Report tools: listing, summaries, pagination, refusal of other file types.
 - Environment and configuration tools.
-- Refusal of `prj_project close` through `run_tcl`, and the absence of look-alike false refusals.
-- Stale crash-recovery file: `open_project` renames a `.recovery` file that names another project (so Diamond does not restore that project in place of the requested one), reports a warning, leaves a `.recovery` that names the same project, and adds no warning when there is no such file.
+- Refusal of `prj_project close` through `diamond_run_tcl`, and the absence of look-alike false refusals.
+- Stale crash-recovery file: `diamond_open_project` renames a `.recovery` file that names another project (so Diamond does not restore that project in place of the requested one), reports a warning, leaves a `.recovery` that names the same project, and adds no warning when there is no such file.
 
 ### 3.2 Session protocol (`test_session.py`)
 
@@ -99,7 +99,7 @@ Internal policy: no company policy document or policy number is referenced by th
 
 ### 3.9 Design-based testing with Diamond 3.14 (`scripts/run_design_tests.py`)
 
-Purpose: exercise the server's `compile_project` tool (open, Synthesis, Translate, Map, PAR, Bitgen, then timing and resource summaries) on real customer and primitive-test designs, using Diamond 3.14.0.75.0.
+Purpose: exercise the server's `diamond_compile_project` tool (open, Synthesis, Translate, Map, PAR, Bitgen, then timing and resource summaries) on real customer and primitive-test designs, using Diamond 3.14.0.75.0.
 
 Design inventory (`design-migration` checkout, counted by the script from the device in each `.ldf`; projects under `tests/fixtures` are excluded as they are inputs of the migration tool):
 
@@ -116,12 +116,12 @@ Note on the inventory: the `perforce` tree holds 57 `.ldf` projects in 41 design
 Method:
 
 - Each design is copied to a scratch folder (the closest folder holding the `.ldf` and every relative source it names), so the originals are never modified.
-- Each design gets a fresh session and one `compile_project` call with a per-stage timeout (default 1200 s). Designs run one at a time, so one licence seat suffices.
+- Each design gets a fresh session and one `diamond_compile_project` call with a per-stage timeout (default 1200 s). Designs run one at a time, so one licence seat suffices.
 - Verdict: PASS when every stage completes. Whether the design's own timing constraints were met is reported separately and does not fail the design, because the purpose is to test the server and not the designs.
 - Output: `summary.md` (for pasting into the test summary) and `results.json` (per-stage status, PAR and timing results, resources, error text for failures).
 - Exit status is 1 if any design failed.
 
-Repaired-project experiment (Test_Summary.md Section 6.4): the 15 projects refused by the pre-flight check were repaired by hand in a scratch copy (links for letter-case and stale strategy names) and compiled with `compile_project`. Method for repeating it: repair only the scratch copy, never the originals or the server; use `force=true`; record per project whether the server reported success and whether the output file exists, because the two differ for JEDEC devices (xp2) and for a failing host library (lptm, xo).
+Repaired-project experiment (Test_Summary.md Section 6.4): the 15 projects refused by the pre-flight check were repaired by hand in a scratch copy (links for letter-case and stale strategy names) and compiled with `diamond_compile_project`. Method for repeating it: repair only the scratch copy, never the originals or the server; use `force=true`; record per project whether the server reported success and whether the output file exists, because the two differ for JEDEC devices (xp2) and for a failing host library (lptm, xo).
 
 Usage:
 
@@ -162,7 +162,7 @@ Package: `dist/lattice-diamond-mcp-0.1.0-embedded-linux-x86_64.zip`, built from 
 - Unzip, then run `python3 install.py --diamond-exe /home/rel2/3_14p.156/rtf/bin/lin64/diamondc` from the unzipped folder. It installs the bundled Python under `~/.local/share/lattice-diamond-mcp/python` and registers the server with Claude Code (user scope).
 - Add `--name <other-name>` to keep an existing registration; the default name replaces an earlier one registered by the installer.
 - Export `LM_LICENSE_FILE` and `SALT_LICENSE_SERVER` (Section 4.1) in the shell that starts Claude Code, or register them with `claude mcp add -e`. The installer does not store licence variables.
-- Restart Claude Code, then ask it to run `check_environment`.
+- Restart Claude Code, then ask it to run `diamond_check_environment`.
 - The package holds the server only. `scripts/run_design_tests.py` is in the repository, not in the package.
 
 ## 5. Execution

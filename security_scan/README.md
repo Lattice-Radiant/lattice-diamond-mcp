@@ -89,10 +89,10 @@ Numbering is local to this scan. The last column names the corresponding cortex-
 
 | Ref | Finding | Evidence | Status | Bridge item |
 |---|---|---|---|---|
-| D-1 | `--transport sse` and `streamable-http` opened an unauthenticated HTTP server on 127.0.0.1:8000 (the SDK's port; `FASTMCP_PORT` was ignored) that answered HTTP 200 to a request with no credentials, and every tool, including `run_tcl`, sat behind it. | `dast_stdio_before.json`, network probes | Fixed: the options were removed; the server speaks stdio only. A test, a probe and the user guide say so. | F-4 |
+| D-1 | `--transport sse` and `streamable-http` opened an unauthenticated HTTP server on 127.0.0.1:8000 (the SDK's port; `FASTMCP_PORT` was ignored) that answered HTTP 200 to a request with no credentials, and every tool, including `diamond_run_tcl`, sat behind it. | `dast_stdio_before.json`, network probes | Fixed: the options were removed; the server speaks stdio only. A test, a probe and the user guide say so. | F-4 |
 | D-2 | A `diamond-mcp.json` in the working directory was read before the user's own config. It could name the program to run, set a licence server, and switch the audit log off (`"audit_log": "off"`). | probe "diamond-mcp.json in the working directory": `diamond_exe` was the planted program, `audit_log` was null | Fixed: the working directory is not searched. Config comes from `DIAMOND_MCP_CONFIG` or the account's own file. | Radiant R-1 |
 | D-3 | `start_diamond(exe_path)` ran any program the client named, and `configure_diamond(diamond_exe)` saved any existing file as the program for every later session. | probes: the planted script ran (marker file written) and was saved to the config | Fixed: the file must be named `diamondc` (`pnmainc.exe` on Windows). `DIAMOND_EXE`, `--diamond-exe` and the config file are operator input and are not restricted. | R-3, F-1 family |
-| D-4 | `read_report` read any file with one of 17 suffixes anywhere the account could read, including through a link, and loaded the whole file before slicing it. | probes: a `.log` outside the project and through a symlink were returned | Fixed: only inside a project opened or queried in the session (its folder and implementation folders; an implementation folder outside the project folder is not accepted); links are resolved first; files over 256 MB are refused; the file is read in chunks. | F-3, R-6 |
+| D-4 | `diamond_read_report` read any file with one of 17 suffixes anywhere the account could read, including through a link, and loaded the whole file before slicing it. | probes: a `.log` outside the project and through a symlink were returned | Fixed: only inside a project opened or queried in the session (its folder and implementation folders; an implementation folder outside the project folder is not accepted); links are resolved first; files over 256 MB are refused; the file is read in chunks. | F-3, R-6 |
 | D-5 | A config file nested thousands of levels deep raised `RecursionError`, which the loader did not catch. | `dast_parsers_before.json`; probe: `get_diamond_config failed: maximum recursion depth exceeded` | Fixed: caught, treated as an empty config. | F-5 |
 | D-6 | Project files were parsed with `xml.etree` with no check for a DTD or entity declaration (Bandit B314). | `bandit_before.json`; probe: an entity-bearing file was parsed (the error came later, from the missing implementation) | Fixed: refused before parsing if it declares either. | R-8 |
 | D-7 | Report parsing was quadratic on crafted input: `parse_twr` did not finish in 10 s on a 1 MB run of digits, on 40,000 repeats of "Constraints cover", and on a repeated table header; `parse_par` took about 8 s on a line of 100,000 spaces after `PAR_SUMMARY::`. Python's regular-expression engine holds the interpreter lock while it matches, so one such report stalls the whole server, not just that call. Not in the bridge's findings; found by this fuzzer. | `dast_parsers_before.json` | Fixed: three regular expressions replaced or bounded. Seven timing tests: on the old code six took 8 s (`parse_par`) or over 15 s (`parse_twr`), and the seventh (`parse_mrp`) was already fast and is a guard; on the new code all take under 0.2 s. A differential run of old against new parsers on 12,000 mutated reports differed only where a mutation put a line break between a `PAR_SUMMARY::` name and its `=`; real reports do not. | R-16 family |
@@ -103,8 +103,8 @@ Numbering is local to this scan. The last column names the corresponding cortex-
 
 ## Still open, or not covered
 
-- **`run_tcl` runs arbitrary Tcl, by design** (bridge R-4), and Tcl can run programs and read files. D-3 and D-4
-  therefore limit what the other tools can be used for; they do not stop a client that can call `run_tcl`. Containing
+- **`diamond_run_tcl` runs arbitrary Tcl, by design** (bridge R-4), and Tcl can run programs and read files. D-3 and D-4
+  therefore limit what the other tools can be used for; they do not stop a client that can call `diamond_run_tcl`. Containing
   that is the job of the sandbox in the user guide's deployment section.
 - **The installer zips are not signed.** A checksum beside the zip does not help against someone who can replace
   both (bridge I-1 1b and 1c). Code signing is also what Windows Defender and SmartScreen respond to.
@@ -147,7 +147,7 @@ Numbering is local to this scan. The last column names the corresponding cortex-
   not run on Windows.
 - **Fuzzing is seeded, not coverage-guided**: 300 mutated inputs per target. A clean result is absence of evidence.
 - **The probes ran without a real Diamond.** They cover the server's own handling, not what Diamond does with a command.
-- `read_report`'s memory use is not measured; only that a slice of a 30 MB log is correct and fast.
+- `diamond_read_report`'s memory use is not measured; only that a slice of a 30 MB log is correct and fast.
 - OSV knows published advisories only. Git history is not scanned for secrets. Coverity, Semgrep, CodeQL and
   OWASP ZAP were not run.
 
@@ -158,7 +158,7 @@ Numbering is local to this scan. The last column names the corresponding cortex-
 - `--transport` no longer exists. A registration that passed `--transport stdio` must drop it.
 - `start_diamond` and `configure_diamond` accept only a file named `diamondc` / `pnmainc.exe`. A site wrapper script
   has to be set through `DIAMOND_EXE` or the config file.
-- `read_report` needs the project to have been opened or queried first, and refuses an implementation folder outside
+- `diamond_read_report` needs the project to have been opened or queried first, and refuses an implementation folder outside
   the project folder.
 - A `.ldf` that declares a DTD or entity is refused.
 - The wheels installer installs from `requirements.txt` (hashes) instead of `constraints.txt`.

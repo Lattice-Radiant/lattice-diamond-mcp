@@ -49,11 +49,11 @@ def fresh_session():
 
 def test_environment_is_ready():
     assert resolve_diamond_path().exists, "no Diamond executable resolved"
-    assert server.check_environment()["ready"]
+    assert server.diamond_check_environment()["ready"]
 
 
 def test_compile_project_with_real_diamond(real_project):
-    result = server.compile_project(str(real_project), bitstream=True, timeout=1200)
+    result = server.diamond_compile_project(str(real_project), bitstream=True, timeout=1200)
     assert result["success"], result
     assert [s["stage"] for s in result["stages"]][:5] == ["open", "Synthesis", "Translate", "Map", "PAR"]
     assert result["timing"]["par"]["run_status"] == "Completed"
@@ -64,14 +64,14 @@ def test_compile_project_with_real_diamond(real_project):
 def test_repeated_open_and_close_does_not_crash_diamond(real_project):
     # Regression: Diamond 3.14 crashes intermittently on prj_project close.
     for _ in range(5):
-        assert server.open_project(str(real_project))["success"]
-        assert server.run_tcl("prj_dev")["success"]
-        assert server.close_project()["success"]
-    assert server.get_session_status(log_lines=0)["last_exit"] is None
+        assert server.diamond_open_project(str(real_project))["success"]
+        assert server.diamond_run_tcl("prj_dev")["success"]
+        assert server.diamond_close_project()["success"]
+    assert server.diamond_get_session_status(log_lines=0)["last_exit"] is None
 
 
 def test_failure_reports_hints_and_session_survives(real_project):
-    assert server.open_project(str(real_project))["success"]
+    assert server.diamond_open_project(str(real_project))["success"]
     result = server.run_flow("NoSuchStage")
     assert not result["success"] and result["hints"]
-    assert server.run_tcl("prj_dev")["success"]
+    assert server.diamond_run_tcl("prj_dev")["success"]

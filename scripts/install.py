@@ -869,7 +869,7 @@ def do_install(args, info, folder=None):
         say("  claude mcp add --scope user %s -- %s" % (args.name, " ".join(shlex.quote(part) for part in [server] + server_args)))
         say("For another MCP client, use that command as a stdio server.")
     say()
-    say("Next: restart your AI client, then ask it to run check_environment for the Diamond server.")
+    say("Next: restart your AI client, then ask it to run diamond_check_environment for the Diamond server.")
     say("If Diamond is not found automatically, set DIAMOND_EXE (see the user guide).")
 
 

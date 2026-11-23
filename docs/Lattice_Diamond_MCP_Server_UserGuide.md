@@ -90,14 +90,14 @@ project file.
 
 | Stage | What it means | Main results | Server tools |
 |---|---|---|---|
-| Synthesis | Converts your HDL into a netlist of basic logic: gates, registers, memories. Done by Synplify Pro, the Lattice Synthesis Engine (LSE) or Precision, as the project selects. | Netlist, synthesis log (`.srr`, `.srf`) | `run_synthesis` |
+| Synthesis | Converts your HDL into a netlist of basic logic: gates, registers, memories. Done by Synplify Pro, the Lattice Synthesis Engine (LSE) or Precision, as the project selects. | Netlist, synthesis log (`.srr`, `.srf`) | `diamond_run_synthesis` |
 | Translate | Merges the netlist with the device library and your constraints into Diamond's internal design database. | `.ngd` | `run_translate` |
-| Map | Fits the logic onto the chip's real building blocks: lookup tables (LUT4s), registers, block RAM, I/O. | Utilisation report (`.mrp`) | `run_map`, `get_resource_usage` |
-| Place and Route (PAR) | Decides where each block sits on the chip and how wires connect them, then measures the speed that results. | Placed design (`.ncd`), PAR report (`.par`), timing report (`.twr`), pin report (`.pad`) | `run_par`, `get_timing_summary` |
+| Map | Fits the logic onto the chip's real building blocks: lookup tables (LUT4s), registers, block RAM, I/O. | Utilisation report (`.mrp`) | `diamond_run_map`, `get_resource_usage` |
+| Place and Route (PAR) | Decides where each block sits on the chip and how wires connect them, then measures the speed that results. | Placed design (`.ncd`), PAR report (`.par`), timing report (`.twr`), pin report (`.pad`) | `diamond_run_par`, `get_timing_summary` |
 | Timing analysis | Checks every path against your constraints. | `.twr` | `run_timing_analysis`, `get_timing_summary` |
 | Export | Writes the files you use outside Diamond: the bitstream that configures the chip, simulation netlists, and similar. | `.bit`, `.jed`, `.vo`, `.vho`, `.sdf` | `generate_bitstream`, `run_flow` |
 
-`compile_project` runs Synthesis, Translate, Map, PAR and the bitstream in order and stops
+`diamond_compile_project` runs Synthesis, Translate, Map, PAR and the bitstream in order and stops
 at the first failure. Diamond skips stages whose inputs have not changed, which is why a
 repeated run can finish almost at once. Use `force` to rerun.
 
@@ -181,7 +181,7 @@ from the server is a candidate for a later release.
   tasks were verified to run: `PARTrace` and `IOTiming` (under `PAR`), `MapTrace` (under
   `Map`), and `Jedecgen` and `IBIS` (under `Export`). Which tasks apply depends on the
   device and settings; Diamond answers "not a valid task name" for those that do not.
-- Run any other Diamond Tcl command through `run_tcl`.
+- Run any other Diamond Tcl command through `diamond_run_tcl`.
 - Detect that Diamond crashed or hung, say why, and recover on the next request.
 
 ### What the server cannot do
@@ -193,7 +193,7 @@ from the server is a candidate for a later release.
   analyzer), the spreadsheet and floorplan views, IP Express and Clarity Designer. The
   Diamond Tcl console does list commands for some of these areas (for example `rvl_*` and
   `rva_*` for Reveal, `pwc_*` for the power calculator, `eco_*` for engineering changes),
-  and they can be tried through `run_tcl`, but the server has no tools for them and they
+  and they can be tried through `diamond_run_tcl`, but the server has no tools for them and they
   have not been tested.
 - **Edit your HDL or constraint files.** The server registers files with a project but
   does not write them. The AI assistant edits files with its own file tools, and then asks
@@ -396,7 +396,7 @@ Ask the assistant to run these tools:
 1. `detect_diamond_installations` lists what it can find, newest first.
 2. `configure_diamond` with the chosen `diamond_exe` (and `lm_license_file` if needed)
    saves the choice to the config file.
-3. `check_environment` confirms that Diamond can be started.
+3. `diamond_check_environment` confirms that Diamond can be started.
 
 ### Setting it up through the config file
 
@@ -460,7 +460,7 @@ To avoid a permission prompt on every call, allow the server's tools in
 ```
 
 Merge this into the existing `permissions` block rather than replacing the file. The
-`run_tcl` tool can run any Diamond command, so allow the whole server only if you accept
+`diamond_run_tcl` tool can run any Diamond command, so allow the whole server only if you accept
 that.
 
 ### Other clients
@@ -485,7 +485,7 @@ Any MCP client that can launch a stdio server works. A typical entry is:
 
 1. Restart the client so it loads the new server.
 2. In Claude Code, run `/mcp` and confirm that `diamond` shows as connected.
-3. Ask: "Run check_environment for the Diamond server." The reply should say the
+3. Ask: "Run diamond_check_environment for the Diamond server." The reply should say the
    environment is ready.
 4. Ask: "Open /path/to/project.ldf and show me the device." A successful reply names the
    device and lists any `preflight` problems.
@@ -496,11 +496,11 @@ The Diamond console starts automatically when the first tool needs it.
 
 ### Typical workflow
 
-1. `open_project` (or `create_project`, then `add_sources`).
-2. `compile_project` for the whole flow, or `run_synthesis`, `run_map`, `run_par` one at a
+1. `diamond_open_project` (or `create_project`, then `add_sources`).
+2. `diamond_compile_project` for the whole flow, or `diamond_run_synthesis`, `diamond_run_map`, `diamond_run_par` one at a
    time to inspect each stage.
 3. `get_timing_summary` and `get_resource_usage` for the results.
-4. `generate_bitstream` if a programming file is needed and `compile_project` was run with
+4. `generate_bitstream` if a programming file is needed and `diamond_compile_project` was run with
    `bitstream=false`.
 
 ### Prompt examples
@@ -524,7 +524,7 @@ Every tool returns a structure with these fields:
 - `hints`: present on some failures, with suggestions for known problems.
 - `session_note`: present when the Diamond console was restarted (see below).
 
-`compile_project` adds `stages` (success and time for each stage), `timing`, `resources`
+`diamond_compile_project` adds `stages` (success and time for each stage), `timing`, `resources`
 and `bitstream_files`. When a stage fails it adds `failed_stage`.
 
 ## Tools reference
@@ -537,25 +537,25 @@ Optional parameters are shown in square brackets.
 |---|---|---|
 | `start_diamond` | [exe_path], [timeout] | Start the console. Optional: tools start it automatically. `exe_path` must be a file named `diamondc` (`pnmainc.exe` on Windows). |
 | `stop_diamond` | none | Stop the console. An open project is closed without saving. |
-| `get_session_status` | [log_lines] | Running state, Diamond version, open project, command counts, why the last console ended, and the console log tail. |
+| `diamond_get_session_status` | [log_lines] | Running state, Diamond version, open project, command counts, why the last console ended, and the console log tail. |
 | `detect_diamond_installations` | none | List installations found on this machine. |
 | `get_diamond_config` | none | Show the resolved executable and where it came from. Never shows the license value. |
 | `configure_diamond` | [diamond_exe], [lm_license_file], [timeout_seconds] | Save settings to the config file. Applies at the next console start. `diamond_exe` must be a file named `diamondc` (`pnmainc.exe` on Windows); an administrator who needs another program, such as a site wrapper script, sets `DIAMOND_EXE` or edits the config file. |
-| `check_environment` | none | Check that Diamond can be started. |
+| `diamond_check_environment` | none | Check that Diamond can be started. |
 
 ### Project
 
 | Tool | Parameters | Purpose |
 |---|---|---|
-| `open_project` | project_path, [implementation] | Open an `.ldf`. Closes any open project first. Reports missing sources under `preflight`. |
-| `close_project` | none | Close the open project without saving. |
+| `diamond_open_project` | project_path, [implementation] | Open an `.ldf`. Closes any open project first. Reports missing sources under `preflight`. |
+| `diamond_close_project` | none | Close the open project without saving. |
 | `create_project` | name, directory, device, [implementation], [synthesis_tool], [lpf] | Create a project and leave it open. `synthesis_tool` is `lse` (default), `synplify` or `precision`. |
 | `save_project` | none | Save the open project. |
 | `get_project_info` | [project_path] | Describe a project from its file: device, implementations, top module, sources, strategies, existing reports, missing files. Works without Diamond running. |
 | `add_sources` | files, [implementation], [file_format], [include_paths], [library], [synthesis_only] | Add source files. Relative paths are relative to the project directory. |
 | `remove_sources` | [files], [implementation], [remove_all] | Remove sources. |
-| `set_target_device` | part | Change the device. Use a full part name such as `LCMXO3LF-6900C-5BG256C`. |
-| `set_synthesis_tool` | tool, [implementation] | Set `lse`, `synplify` or `precision`. |
+| `diamond_set_target_device` | part | Change the device. Use a full part name such as `LCMXO3LF-6900C-5BG256C`. |
+| `diamond_set_synthesis_tool` | tool, [implementation] | Set `lse`, `synplify` or `precision`. |
 | `get_strategy_option` | name, [strategy] | Read one strategy option, for example `PROP_MAP_RegRetiming`. |
 | `set_strategy_option` | name, value, [strategy] | Set one strategy option and return the new value. |
 
@@ -563,14 +563,14 @@ Optional parameters are shown in square brackets.
 
 | Tool | Parameters | Purpose |
 |---|---|---|
-| `compile_project` | project_path, [implementation], [force], [bitstream], [timeout] | Open, then Synthesis, Translate, Map, PAR and (by default) Bitgen, stopping at the first failure. Returns timing and resource summaries. Leaves the project open. |
+| `diamond_compile_project` | project_path, [implementation], [force], [bitstream], [timeout] | Open, then Synthesis, Translate, Map, PAR and (by default) Bitgen, stopping at the first failure. Returns timing and resource summaries. Leaves the project open. |
 | `run_flow` | milestone, [task], [implementation], [force], [timeout] | Run any milestone or task, for example `PAR` with task `PARTrace`. |
-| `run_synthesis` | [implementation], [force] | Synthesis (Synplify, LSE or Precision per the project). |
+| `diamond_run_synthesis` | [implementation], [force] | Synthesis (Synplify, LSE or Precision per the project). |
 | `run_translate` | [implementation], [force] | Translate. |
-| `run_map` | [implementation], [force] | Map. |
-| `run_par` | [implementation], [force] | Place and route. |
+| `diamond_run_map` | [implementation], [force] | Map. |
+| `diamond_run_par` | [implementation], [force] | Place and route. |
 | `run_timing_analysis` | [implementation], [force] | Run PAR Trace and return the parsed timing summary. |
-| `run_export` | [implementation], [force] | Run the Export milestone. With default strategy settings this writes no bitstream. |
+| `diamond_run_export` | [implementation], [force] | Run the Export milestone. With default strategy settings this writes no bitstream. |
 | `generate_bitstream` | [implementation], [force], [timeout] | Generate the `.bit` file and verify that it was written. |
 
 `force` is `none` (default), `one` (rerun this stage) or `all` (rerun all stages).
@@ -592,16 +592,16 @@ to other devices or settings.
 | `list_reports` | [project_path], [implementation] | List the report and output files that exist. |
 | `get_timing_summary` | [project_path], [implementation] | Setup and hold errors and scores, worst slack, and each constraint with its target and achieved value. |
 | `get_resource_usage` | [project_path], [implementation] | Registers, SLICEs, LUT4s, I/O, block RAM and other resources, each with used, total and percent. |
-| `read_report` | file_path, [offset], [max_chars], [tail] | Read a report or log file in pieces (up to 20000 characters per call). |
+| `diamond_read_report` | file_path, [offset], [max_chars], [tail] | Read a report or log file in pieces (up to 20000 characters per call). |
 
-`read_report` reads only report and log file types (`.par`, `.twr`, `.mrp`, `.srr`,
+`diamond_read_report` reads only report and log file types (`.par`, `.twr`, `.mrp`, `.srr`,
 `.srf`, `.log`, `.rpt`, `.pad`, `.drc`, `.txt`, `.htm`, `.html`, `.prf`, `.lpf`, `.sdc`,
 `.tcl`, `.ldf`), and only inside a project that has been opened or queried in the current
-session (`open_project`, `create_project`, `get_project_info`, `list_reports`,
-`get_timing_summary`, `get_resource_usage` or `compile_project`): the project folder and its
+session (`diamond_open_project`, `create_project`, `get_project_info`, `list_reports`,
+`get_timing_summary`, `get_resource_usage` or `diamond_compile_project`): the project folder and its
 implementation folders. A link that leads out of the project, or a file elsewhere on the
 machine, is refused. Files larger than 256 MB are not read. This limits what an AI client can
-read through this tool; `run_tcl` can still read any file the account can read, so it is a
+read through this tool; `diamond_run_tcl` can still read any file the account can read, so it is a
 safeguard, not a sandbox (see the deployment guidance below).
 
 Timing units: PAR scores are in nanoseconds (`*_ns` keys) and timing-report scores are
@@ -611,17 +611,17 @@ in picoseconds (`*_ps` keys).
 
 | Tool | Parameters | Purpose |
 |---|---|---|
-| `run_tcl` | command, [timeout] | Run any Tcl in the live console. Multi-line scripts work. Prefer the dedicated tools. Commands containing `prj_project close` are refused (see below). |
+| `diamond_run_tcl` | command, [timeout] | Run any Tcl in the live console. Multi-line scripts work. Prefer the dedicated tools. Commands containing `prj_project close` are refused (see below). |
 
 ## Behaviour you should know about
 
 - **Closing a project restarts the console.** Diamond's own close command intermittently
-  crashes it, so `close_project`, and `open_project` or `create_project` when a project is
+  crashes it, so `diamond_close_project`, and `diamond_open_project` or `create_project` when a project is
   already open, restart the console instead. This takes a few seconds, discards unsaved
-  changes, and clears any Tcl variables you set with `run_tcl`. Call `save_project`
+  changes, and clears any Tcl variables you set with `diamond_run_tcl`. Call `save_project`
   first if you changed the project.
-- **`run_tcl` refuses `prj_project close`.** If a command or script sent through `run_tcl`
-  contains it, the call is rejected with a pointer to `close_project`. The check is a
+- **`diamond_run_tcl` refuses `prj_project close`.** If a command or script sent through `diamond_run_tcl`
+  contains it, the call is rejected with a pointer to `diamond_close_project`. The check is a
   text match, so it is a safeguard and not a guarantee, and it can reject a harmless
   string that happens to contain the command.
 - **Only one project is open at a time.** The console is a single session shared by all
@@ -632,7 +632,7 @@ in picoseconds (`*_ps` keys).
   response carries a `session_note`. Reopen the project afterwards.
 - **A crash is detected and reported.** If Diamond ends unexpectedly, the failed call
   reports how (for example `terminated by signal SIGSEGV`) and the next call restarts it.
-- **`run_export` does not write a bitstream** unless the strategy enables it. Use
+- **`diamond_run_export` does not write a bitstream** unless the strategy enables it. Use
   `generate_bitstream`, which also confirms the file exists.
 - **Flows run on the host that runs the server.** There is no remote execution or job
   queue. A long flow holds its tool call open until it finishes or times out.
@@ -660,8 +660,8 @@ Each line of the log is one JSON object. Every record has `ts` (UTC time), `even
 
 - A `command` record is written **before** the command runs, so a command that hangs or
   crashes Diamond is still on record. It shares its `id` with its `result`.
-- `tool` names the MCP tool that issued the command (for example `compile_project` or
-  `run_tcl`). Commands sent by one tool on behalf of another are attributed to the tool
+- `tool` names the MCP tool that issued the command (for example `diamond_compile_project` or
+  `diamond_run_tcl`). Commands sent by one tool on behalf of another are attributed to the tool
   that was called. It is absent when the caller is unknown.
 - Commands longer than 20000 characters are truncated and marked `command_truncated`.
 - The log holds the command text, not Diamond's output.
@@ -669,7 +669,7 @@ Each line of the log is one JSON object. Every record has `ts` (UTC time), `even
 Example, with the account and process numbers replaced:
 
 ```json
-{"ts": "2026-10-21T00:54:02.311+00:00", "event": "command", "session": "9f3c1a2e", "pid": 4120, "user": "<account>", "id": "641632c2", "tool": "run_tcl", "command": "exec echo audited-exec"}
+{"ts": "2026-10-21T00:54:02.311+00:00", "event": "command", "session": "9f3c1a2e", "pid": 4120, "user": "<account>", "id": "641632c2", "tool": "diamond_run_tcl", "command": "exec echo audited-exec"}
 {"ts": "2026-10-21T00:54:02.315+00:00", "event": "result", "session": "9f3c1a2e", "pid": 4120, "user": "<account>", "id": "641632c2", "success": true, "tcl_code": 0, "elapsed_ms": 4.1}
 {"ts": "2026-10-21T00:54:02.402+00:00", "event": "refused", "session": "9f3c1a2e", "pid": 4120, "user": "<account>", "reason": "prj_project close", "command": "prj_project close"}
 ```
@@ -683,8 +683,8 @@ Example, with the account and process numbers replaced:
 | `"audit_log": "<path>"` in the config file | Same, when the environment variable is not set |
 | `off`, `none`, `false`, `0` or empty | Disable logging |
 
-The environment variable takes priority over the config file. `get_session_status` shows
-the active path in `audit_log`, and `check_environment` warns when logging is disabled or
+The environment variable takes priority over the config file. `diamond_get_session_status` shows
+the active path in `audit_log`, and `diamond_check_environment` warns when logging is disabled or
 the location cannot be written.
 
 The file and its directory are created readable only by their owner. The log rotates at
@@ -707,7 +707,7 @@ jq -r 'select(.event=="session_end") | [.ts, .reason] | @tsv' audit.log
 ### Handling and limits
 
 - **Treat the log as sensitive.** It contains the account name and the full text of every
-  command, which includes file paths and anything an assistant typed into `run_tcl`.
+  command, which includes file paths and anything an assistant typed into `diamond_run_tcl`.
 - **It records what the server sent to Diamond, not what happened afterwards.** For
   example, `exec echo hello` is recorded as that command, but the log does not show what
   other programs a script started or what they did.
@@ -723,7 +723,7 @@ jq -r 'select(.event=="session_end") | [.ts, .reason] | @tsv' audit.log
 ## Deploying in a restricted environment
 
 The server and Diamond run with the privileges of the account that starts them, and
-`run_tcl` can start any program that account can run. Software checks inside the server
+`diamond_run_tcl` can start any program that account can run. Software checks inside the server
 cannot make that perfectly safe: Tcl offers several routes to run programs, and Diamond
 itself can run user scripts named in project options. The reliable control is to limit
 what the account can reach, so that a misused command can do little harm.
@@ -818,20 +818,20 @@ These were not tested here, and are listed for your administrator to consider:
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| `check_environment` says no executable found | Diamond is not in a searched location | Run `detect_diamond_installations`, then `configure_diamond`, or set `DIAMOND_EXE` or `DIAMOND_SEARCH_ROOTS`. |
+| `diamond_check_environment` says no executable found | Diamond is not in a searched location | Run `detect_diamond_installations`, then `configure_diamond`, or set `DIAMOND_EXE` or `DIAMOND_SEARCH_ROOTS`. |
 | The console does not start and the output mentions a display | A GUI launcher or site wrapper was configured | Point `diamond_exe` at `diamondc` (Linux) or `pnmainc.exe` (Windows), not the `diamond` launcher. |
 | Output mentions a license error | No license value reached Diamond | Set `LM_LICENSE_FILE` or `lm_license_file`, and confirm with your administrator. |
-| `open_project` fails with "Error in reading project file" | The project's device is not supported by this Diamond version, or the file is from a newer release | Compare the `preflight.device` value with the version in `get_session_status`. Use a Diamond version that supports the device, or edit the device in the `.ldf` to a valid part name. |
+| `diamond_open_project` fails with "Error in reading project file" | The project's device is not supported by this Diamond version, or the file is from a newer release | Compare the `preflight.device` value with the version in `diamond_get_session_status`. Use a Diamond version that supports the device, or edit the device in the `.ldf` to a valid part name. |
 | `preflight.missing_files` lists files with a "different letter case" hint | The project was written on Windows and Linux file names are case sensitive | Rename the files to match the project, or fix the references. The flow will fail until you do. |
-| Synthesis fails with "This software has expired" | The Synplify bundled with that Diamond installation has expired | Use a newer installation, or switch the project to the Lattice Synthesis Engine with `set_synthesis_tool` (`lse`). Re-run the flow with `force` set to `one`. |
-| A stage fails with only `Running milestone "..." failed` | The cause is in the console output | Read `output` and `warnings` in the response, and the stage's log with `list_reports` and `read_report` (`.srr` for synthesis, `.par`, `.twr`). |
+| Synthesis fails with "This software has expired" | The Synplify bundled with that Diamond installation has expired | Use a newer installation, or switch the project to the Lattice Synthesis Engine with `diamond_set_synthesis_tool` (`lse`). Re-run the flow with `force` set to `one`. |
+| A stage fails with only `Running milestone "..." failed` | The cause is in the console output | Read `output` and `warnings` in the response, and the stage's log with `list_reports` and `diamond_read_report` (`.srr` for synthesis, `.par`, `.twr`). |
 | `NoSuchStage is not a valid milestone name` | Wrong milestone | Use Synthesis, Translate, Map, PAR or Export. |
-| The response has a `session_note` about a restart | The console ended or timed out | Reopen the project with `open_project`. |
+| The response has a `session_note` about a restart | The console ended or timed out | Reopen the project with `diamond_open_project`. |
 | `generate_bitstream` reports no `.bit` file | The device or strategy produces no bitstream, or the file is up to date | Retry with `force` set to `one` and check the Export logs. |
 | Timing summary shows errors but PAR reported success | PAR success means the design routed, not that timing was met | Read `get_timing_summary`: unmet constraints are listed with target and achieved values. |
 | A flow is slow | The design is large, or the host is busy | Raise `timeout` for the call, or run the stages one at a time. |
 
-If a problem persists, call `get_session_status` with a large `log_lines` value and
+If a problem persists, call `diamond_get_session_status` with a large `log_lines` value and
 include the `console_log_tail` and `last_exit` in your report.
 
 ## Configuration reference

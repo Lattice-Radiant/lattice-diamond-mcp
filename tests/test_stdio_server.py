@@ -38,17 +38,17 @@ def test_server_lists_tools_and_runs_a_flow_over_stdio(fake_exe, ldf_project, tm
             async with ClientSession(read, write) as client:
                 await client.initialize()
                 tools = {t.name for t in (await client.list_tools()).tools}
-                assert {"open_project", "compile_project", "run_tcl", "generate_bitstream"} <= tools
+                assert {"diamond_open_project", "diamond_compile_project", "diamond_run_tcl", "generate_bitstream"} <= tools
 
-                answer = _payload(await client.call_tool("run_tcl", {"command": "expr {6*7}"}))
+                answer = _payload(await client.call_tool("diamond_run_tcl", {"command": "expr {6*7}"}))
                 assert answer["success"] and answer["output"] == "42"
 
                 compiled = _payload(
-                    await client.call_tool("compile_project", {"project_path": str(ldf_project)})
+                    await client.call_tool("diamond_compile_project", {"project_path": str(ldf_project)})
                 )
                 assert compiled["success"], compiled
                 assert compiled["bitstream_files"]
-                status = _payload(await client.call_tool("get_session_status", {"log_lines": 0}))
+                status = _payload(await client.call_tool("diamond_get_session_status", {"log_lines": 0}))
                 assert status["is_running"]
 
     asyncio.run(asyncio.wait_for(scenario(), timeout=120))
@@ -59,9 +59,9 @@ def test_stdio_server_writes_an_audit_log(fake_exe, ldf_project, tmp_path):
         async with stdio_client(_params(fake_exe, tmp_path)) as (read, write):
             async with ClientSession(read, write) as client:
                 await client.initialize()
-                await client.call_tool("run_tcl", {"command": "exec echo audited"})
-                await client.call_tool("run_tcl", {"command": "prj_project close"})
-                await client.call_tool("compile_project", {"project_path": str(ldf_project)})
+                await client.call_tool("diamond_run_tcl", {"command": "exec echo audited"})
+                await client.call_tool("diamond_run_tcl", {"command": "prj_project close"})
+                await client.call_tool("diamond_compile_project", {"project_path": str(ldf_project)})
                 await client.call_tool("stop_diamond", {})
 
     asyncio.run(asyncio.wait_for(scenario(), timeout=120))
@@ -71,7 +71,7 @@ def test_stdio_server_writes_an_audit_log(fake_exe, ldf_project, tmp_path):
         by_event.setdefault(entry["event"], []).append(entry)
     assert by_event["session_start"] and by_event["session_end"]
     commands = by_event["command"]
-    assert commands[0]["command"] == "exec echo audited" and commands[0]["tool"] == "run_tcl"
-    assert any(c["tool"] == "compile_project" and "prj_run PAR" in c["command"] for c in commands)
+    assert commands[0]["command"] == "exec echo audited" and commands[0]["tool"] == "diamond_run_tcl"
+    assert any(c["tool"] == "diamond_compile_project" and "prj_run PAR" in c["command"] for c in commands)
     assert by_event["refused"][0]["command"] == "prj_project close"
     assert all(e["user"] and e["pid"] for e in entries)

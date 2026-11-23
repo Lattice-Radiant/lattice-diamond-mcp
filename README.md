@@ -184,8 +184,8 @@ server never sends it.
 
 ### Offline helpers
 
-`project.py` and `reports.py` do not need a running Diamond. `open_project` and
-`compile_project` use `project.py` to detect missing source files before Diamond sees
+`project.py` and `reports.py` do not need a running Diamond. `diamond_open_project` and
+`diamond_compile_project` use `project.py` to detect missing source files before Diamond sees
 them, including files that differ only in letter case (a Windows-authored project
 opened on Linux). Report paths follow `<implementation dir>/<project title>_<implementation title>.<ext>`.
 
@@ -203,7 +203,7 @@ These were found by running real Diamond and are encoded in the code and tests.
 - **`prj_run Export` does not write a bitstream** with default strategy settings. It
   returns success and produces nothing. `generate_bitstream` runs
   `prj_run Export -task Bitgen` and then checks that a `.bit` file was written.
-- **`run_tcl` refuses commands containing `prj_project close`** (`_CLOSE_COMMAND_RE` in
+- **`diamond_run_tcl` refuses commands containing `prj_project close`** (`_CLOSE_COMMAND_RE` in
   `server.py`), so the one remaining route to the crash is closed.
 - **Failures are in the return code, details are in the log.** A failed `prj_run`
   returns only `Running milestone "Synthesis" failed`. The cause (an expired tool, a
@@ -585,7 +585,7 @@ reasons unrelated to the server. No Diamond 3.15 installation was available for 
 
 These exist in the sibling Radiant server and have not been built here:
 
-- Preventive controls for `run_tcl` (an allowlist or a mode that disables it). The user guide
+- Preventive controls for `diamond_run_tcl` (an allowlist or a mode that disables it). The user guide
   describes sandboxing and the audit log instead; software checks inside the server cannot
   be made airtight.
 - Remote execution (SSH, LSF `bsub`) and background compilation jobs. Flows run on the
@@ -598,4 +598,4 @@ These exist in the sibling Radiant server and have not been built here:
 - Documentation search. Use the `radiant-code-kb` server for knowledge-base queries.
 - Listing available strategy options (`prj_strgy list_value` and `list_option`): neither
   returned results for the patterns tried. Read and write individual options with
-  `get_strategy_option` and `set_strategy_option`, or use `run_tcl`.
+  `get_strategy_option` and `set_strategy_option`, or use `diamond_run_tcl`.

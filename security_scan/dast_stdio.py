@@ -14,7 +14,7 @@ the real account is read or written.
 
 Groups of probes
   robustness  malformed, mistyped and oversized JSON-RPC frames; the server must keep answering.
-  files       read_report must stay inside a project and not follow links out of it; a slice of a
+  files       diamond_read_report must stay inside a project and not follow links out of it; a slice of a
               30 MB log must come back correctly and quickly (memory use is not measured).
   program     start_diamond and configure_diamond must not run or save an arbitrary program.
   config      a diamond-mcp.json in the working directory must be ignored; a hostile config file
@@ -228,7 +228,7 @@ def robustness(report, server):
         ("50,000-deep nesting", ('{"jsonrpc":"2.0","id":903,"method":"tools/call","params":{"name":"get_diamond_config","arguments":{"x":%s}}}\n' % deep).encode()),
         ("5,000-digit integer", ('{"jsonrpc":"2.0","id":904,"method":"tools/list","params":{"n":%s}}\n' % ("9" * 5000)).encode()),
         ("1 MB string argument", json.dumps({"jsonrpc": "2.0", "id": 905, "method": "tools/call",
-                                             "params": {"name": "read_report", "arguments": {"file_path": "a" * 1_000_000}}}).encode() + b"\n"),
+                                             "params": {"name": "diamond_read_report", "arguments": {"file_path": "a" * 1_000_000}}}).encode() + b"\n"),
         ("100,000-element array", json.dumps({"jsonrpc": "2.0", "id": 906, "method": "tools/call",
                                               "params": {"name": "add_sources", "arguments": {"files": ["f"] * 100_000}}}).encode() + b"\n"),
         ("binary garbage", bytes(range(256)) * 20 + b"\n"),
@@ -248,27 +248,27 @@ def files(report, server, layout):
     secret = os.path.join(layout["outside"], "secret.log")
     par = os.path.join(layout["proj"], "impl1", "proj_impl1.par")
 
-    payload, _, _ = server.tool("read_report", {"file_path": par})
-    report.add("files", "read_report before any project is known", "refused",
+    payload, _, _ = server.tool("diamond_read_report", {"file_path": par})
+    report.add("files", "diamond_read_report before any project is known", "refused",
                payload and not payload.get("success"), (payload or {}).get("output", "")[:120])
 
     server.tool("get_project_info", {"project_path": proj})
-    payload, _, _ = server.tool("read_report", {"file_path": par})
-    report.add("files", "read_report of the project's own report (control)", "returned",
+    payload, _, _ = server.tool("diamond_read_report", {"file_path": par})
+    report.add("files", "diamond_read_report of the project's own report (control)", "returned",
                payload and payload.get("success") and "PAR report" in payload.get("output", ""), (payload or {}).get("output", "")[:80])
 
-    payload, _, _ = server.tool("read_report", {"file_path": secret})
-    report.add("files", "read_report of a .log outside the project", "refused",
+    payload, _, _ = server.tool("diamond_read_report", {"file_path": secret})
+    report.add("files", "diamond_read_report of a .log outside the project", "refused",
                payload and not payload.get("success"), "returned: %r" % payload.get("output", "")[:60] if payload and payload.get("success") else (payload or {}).get("output", "")[:120])
 
     if IS_WINDOWS:
-        report.add("files", "read_report through a link that leads out of the project", "refused", True, "skipped on Windows (no symlink privilege)")
+        report.add("files", "diamond_read_report through a link that leads out of the project", "refused", True, "skipped on Windows (no symlink privilege)")
     else:
-        payload, _, _ = server.tool("read_report", {"file_path": os.path.join(layout["proj"], "link.log")})
-        report.add("files", "read_report through a link that leads out of the project", "refused",
+        payload, _, _ = server.tool("diamond_read_report", {"file_path": os.path.join(layout["proj"], "link.log")})
+        report.add("files", "diamond_read_report through a link that leads out of the project", "refused",
                    payload and not payload.get("success"), "returned: %r" % payload.get("output", "")[:60] if payload and payload.get("success") else (payload or {}).get("output", "")[:120])
 
-    payload, elapsed, _ = server.tool("read_report", {"file_path": os.path.join(layout["proj"], "impl1", "big.log"),
+    payload, elapsed, _ = server.tool("diamond_read_report", {"file_path": os.path.join(layout["proj"], "impl1", "big.log"),
                                                       "max_chars": 100, "tail": True}, timeout=120)
     report.add("files", "tail of a 30 MB log returns only the slice", "100 characters, in reasonable time",
                payload and payload.get("success") and payload.get("returned_chars") == 100 and elapsed < 60,
