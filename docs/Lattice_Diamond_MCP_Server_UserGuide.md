@@ -252,14 +252,14 @@ Neither kind needs network access or a package index while installing.
 1. Check the download against the `.sha256` file that came with it:
 
    ```bash
-   sha256sum -c lattice-diamond-mcp-0.1.0-embedded-windows-linux-x86_64.zip.sha256
+   sha256sum -c lattice-diamond-mcp-1.0.0-embedded-windows-linux-x86_64.zip.sha256
    ```
 
 2. Unpack it and run the installer (use the name of your zip):
 
    ```bash
-   unzip lattice-diamond-mcp-0.1.0-embedded-windows-linux-x86_64.zip
-   cd lattice-diamond-mcp-0.1.0
+   unzip lattice-diamond-mcp-1.0.0-embedded-windows-linux-x86_64.zip
+   cd lattice-diamond-mcp-1.0.0
    python3 install.py
    ```
 
@@ -906,4 +906,5 @@ The server does not use `prj_project close`; see "Behaviour you should know abou
 
 | Version | Notes |
 |---|---|
-| 0.1.0 | First release. Local execution only. Validated on Diamond 3.14.0.75.0 (Linux). |
+| 1.0.0 | First release. The 13 tools that share a name with the Lattice Radiant MCP server carry a `diamond_` prefix, and the server instructions name the device families Diamond implements and those Radiant implements. Local execution only. |
+| 0.1.0 | Internal pre-release, not published. Local execution only. Validated on Diamond 3.14.0.75.0 (Linux). |
