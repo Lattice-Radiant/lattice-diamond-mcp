@@ -85,7 +85,7 @@ def test_the_real_lock_file_is_read_with_a_hash_for_every_wheel():
     locked = build.load_lock(SCRIPTS.parent / "uv.lock")
     assert any(name == "mcp" for name, _version in locked)
     assert all(hashes and all(len(x) == 64 for x in hashes.values()) for hashes in locked.values())
-    assert ("lattice-diamond-mcp", "0.1.0") not in locked  # the project itself is built, not locked
+    assert ("lattice-diamond-mcp", build.project_version()) not in locked  # the project itself is built, not locked
 
 
 def test_wheels_that_match_the_lock_pass(tmp_path):
@@ -152,7 +152,9 @@ def test_extract_licences_copies_files_and_flags_wheels_without_any(tmp_path):
 
 
 def test_project_version_matches_pyproject():
-    assert build.project_version() == "0.1.0"
+    import re
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
+    assert build.project_version() == re.search(r'^version = "([^"]+)"', text, re.M).group(1)
 
 
 # ----------------------------------------------------------------- install side

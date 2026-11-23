@@ -73,6 +73,19 @@ _READABLE_REPORT_SUFFIXES = (
 _NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 # Best-effort match for a prj_project close command anywhere in a script.
 _CLOSE_COMMAND_RE = re.compile(r"(?:^|[;\s\[{])prj_project\s+close\b")
+
+# Profile. DIAMOND_MCP_PROFILE=compile restricts this server to compiling EXISTING Diamond
+# projects: the tools that create a project or change what the design is are never registered,
+# so a client can neither list nor call them, and diamond_run_tcl refuses the matching prj_*
+# commands. The Lattice Prompt bundle sets this profile: it adds the server for existing .ldf
+# projects, not for starting new Diamond designs. Default: full (every tool).
+_PROFILE_NAME = os.environ.get("DIAMOND_MCP_PROFILE", "full").strip().lower() or "full"
+_COMPILE_PROFILE_REMOVED_TOOLS: frozenset[str] = frozenset({
+    "create_project", "add_sources", "remove_sources", "diamond_set_target_device",
+})
+_DESIGN_CHANGE_COMMAND_RE = re.compile(
+    r"(?:^|[;\s\[{])(?:prj_project\s+new|prj_src\s+(?:add|remove)|prj_dev\s+set)\b"
+)
 _SYNTHESIS_TOOLS = ("lse", "synplify", "precision")
 
 # Flow stages run in order by diamond_compile_project.
@@ -149,23 +162,52 @@ async def _lifespan(_server):
             await asyncio.to_thread(_SESSION.stop)
 
 
+_DIAMOND_FAMILIES = (
+    "ECP5 and ECP5-5G (LFE5U/LFE5UM), MachXO2 (LCMXO2), MachXO3L/LF/D (LCMXO3), Mach-NX, MachXO, "
+    "LatticeECP3, LatticeECP2/M, LatticeXP2, CrossLink (LIF-MD6000), CrossLinkPlus (LIF-MDF6000) "
+    "and Platform Manager"
+)
+_RADIANT_FAMILIES = (
+    "Nexus (Certus-NX, CertusPro-NX, CrossLink-NX, MachXO5-NX, Certus-N2), Avant, MachXO4 "
+    "and iCE40 UltraPlus"
+)
+
+
+def _instructions() -> str:
+    """The standing brief a client receives at initialize; the compile profile narrows it."""
+    if _PROFILE_NAME == "compile":
+        scope = (
+            "Lattice Diamond flow automation for EXISTING Diamond projects only. This server compiles "
+            "projects that already exist as a Diamond .ldf file. It cannot create a Diamond project, "
+            "add or remove sources, or change the target device: those tools are not registered, and "
+            "diamond_run_tcl refuses the matching prj_* commands. Never start a new design here; new "
+            "designs are started in Radiant through lattice-prompt. Use this server only when the user "
+            "names an existing .ldf project, or a device that only Diamond implements: "
+            + _DIAMOND_FAMILIES + ". Radiant implements " + _RADIANT_FAMILIES + ". "
+            "Typical sequence: diamond_check_environment, diamond_open_project, diamond_compile_project "
+            "or the individual diamond_run_* tools, then get_timing_summary and get_resource_usage. "
+        )
+    else:
+        scope = (
+            "Lattice Diamond FPGA flow automation. Use this server, not Radiant or lattice-prompt build "
+            "tools, for every Diamond-era device family: " + _DIAMOND_FAMILIES + ", and for any project "
+            "stored as a Diamond .ldf file. Radiant, not Diamond, implements " + _RADIANT_FAMILIES + "; "
+            "do not open those projects here. "
+            "Typical sequence: diamond_check_environment, diamond_open_project (or create_project), "
+            "diamond_compile_project or the individual diamond_run_* tools, then get_timing_summary "
+            "and get_resource_usage. "
+        )
+    return scope + (
+        "The Diamond console starts automatically on first use. After a failed flow stage read "
+        "'output', 'warnings' and 'hints' in the response before retrying."
+    )
+
+
 mcp = FastMCP(
     "lattice-diamond-mcp",
     log_level="WARNING",
     lifespan=_lifespan,
-    instructions=(
-        "Lattice Diamond FPGA flow automation. Use this server, not Radiant or lattice-prompt "
-        "build tools, for every Diamond-era device family: ECP5 and ECP5-5G (LFE5U/LFE5UM), "
-        "MachXO2 (LCMXO2), MachXO3L/LF/D (LCMXO3), Mach-NX, MachXO, LatticeECP3, LatticeECP2/M, "
-        "LatticeXP2, CrossLink (LIF-MD6000), CrossLinkPlus (LIF-MDF6000) and Platform Manager, "
-        "and for any project stored as a Diamond .ldf file. Radiant, not Diamond, implements "
-        "Nexus (Certus-NX, CertusPro-NX, CrossLink-NX, MachXO5-NX, Certus-N2), Avant, MachXO4 "
-        "and iCE40 UltraPlus; do not open those projects here. "
-        "Typical sequence: diamond_check_environment, diamond_open_project (or create_project), "
-        "diamond_compile_project or the individual diamond_run_* tools, then get_timing_summary "
-        "and get_resource_usage. The Diamond console starts automatically on first use. After a "
-        "failed flow stage read 'output', 'warnings' and 'hints' in the response before retrying."
-    ),
+    instructions=_instructions(),
 )
 
 
@@ -1214,7 +1256,7 @@ def diamond_read_report(file_path: str, offset: int = 0, max_chars: int = _MAX_R
 @_tool(title="Run Diamond Tcl command", annotations=RUN_ANYTHING)
 def diamond_run_tcl(command: str, timeout: Optional[float] = None) -> dict:
     """
-    Run arbitrary Tcl in the live Diamond console (any prj_* command, or plain Tcl). Multi-line scripts are supported. Prefer the dedicated tools; use this for commands they do not cover. Commands containing 'prj_project close' are refused because they can crash Diamond; use diamond_close_project.
+    Run arbitrary Tcl in the live Diamond console (any prj_* command, or plain Tcl). Multi-line scripts are supported. Prefer the dedicated tools; use this for commands they do not cover. Commands containing 'prj_project close' are refused because they can crash Diamond; use diamond_close_project. In the compile profile (DIAMOND_MCP_PROFILE=compile) commands that create a project, add or remove sources, or change the device are refused as well; open an existing .ldf instead.
 
     Args:
         command: Tcl to run.
@@ -1233,7 +1275,41 @@ def diamond_run_tcl(command: str, timeout: Optional[float] = None) -> dict:
             "which closes the project by restarting the console.",
             hints=["Call diamond_close_project instead (save_project first to keep changes)."],
         )
+    if _PROFILE_NAME == "compile" and _DESIGN_CHANGE_COMMAND_RE.search(command):
+        audit = _get_session().audit
+        if audit is not None:
+            audit.record(
+                "refused", tool=current_tool.get(), command=command, reason="compile profile"
+            )
+        return _error_dict(
+            "Refused: this server runs in the compile profile and only compiles existing Diamond "
+            "projects. It does not create projects (prj_project new), add or remove sources "
+            "(prj_src add/remove) or change the target device (prj_dev set). Start new designs in Radiant.",
+            hints=["Open an existing .ldf with diamond_open_project, or start the new design in Radiant."],
+        )
     return _run(command, timeout=timeout)
+
+
+# =============================================================================
+# PROFILE
+# =============================================================================
+# Runs after every @_tool registration so the final tool list reflects the profile. A tool
+# removed here is unknown to the MCP layer: it is absent from tools/list and tools/call fails.
+
+if _PROFILE_NAME == "compile":
+    _removed = [name for name in sorted(_COMPILE_PROFILE_REMOVED_TOOLS)
+                if mcp._tool_manager._tools.pop(name, None) is not None]
+    print(
+        f"[diamond_mcp] profile=compile: {len(mcp._tool_manager._tools)} tools active; "
+        f"not registered: {', '.join(_removed)}.",
+        file=sys.stderr,
+    )
+elif _PROFILE_NAME != "full":
+    print(
+        f"[diamond_mcp] WARNING: unknown DIAMOND_MCP_PROFILE={_PROFILE_NAME!r}; all tools active. "
+        "Valid values: full, compile",
+        file=sys.stderr,
+    )
 
 
 # =============================================================================

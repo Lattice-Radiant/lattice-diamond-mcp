@@ -846,6 +846,18 @@ include the `console_log_tail` and `last_exit` in your report.
 | `DIAMOND_MCP_CONFIG` | Path to a config file. |
 | `DIAMOND_SEARCH_ROOTS` | Extra directories to search for installations. |
 | `DIAMOND_MCP_AUDIT_LOG` | Audit log file, or `off` to disable. See "Command audit log". |
+| `DIAMOND_MCP_PROFILE` | `full` (default) or `compile`. See "Profiles". |
+
+### Profiles
+
+`DIAMOND_MCP_PROFILE` selects which tools the server registers.
+
+| Profile | Tools |
+|---|---|
+| `full` (default) | All 32 tools. |
+| `compile` | Existing projects only. `create_project`, `add_sources`, `remove_sources` and `diamond_set_target_device` are not registered, so a client can neither list nor call them, and `diamond_run_tcl` refuses `prj_project new`, `prj_src add`, `prj_src remove` and `prj_dev set`. The server instructions tell the model to start new designs in Radiant and to use this server only for an existing `.ldf` project or a device that only Diamond implements. |
+
+The `compile` profile is the one the Lattice Prompt bundle sets: it adds this server for compiling existing Diamond projects, not for starting new Diamond designs. The server enforces the restriction itself, so it does not depend on the model following its instructions. It cannot stop a client from writing an `.ldf` file with its own file tools and opening it; every refused command is recorded in the audit log.
 
 ### Config file fields
 
@@ -906,5 +918,5 @@ The server does not use `prj_project close`; see "Behaviour you should know abou
 
 | Version | Notes |
 |---|---|
-| 1.0.0 | First release. The 13 tools that share a name with the Lattice Radiant MCP server carry a `diamond_` prefix, and the server instructions name the device families Diamond implements and those Radiant implements. Local execution only. |
+| 1.0.0 | First release. The 13 tools that share a name with the Lattice Radiant MCP server carry a `diamond_` prefix, and the server instructions name the device families Diamond implements and those Radiant implements. `DIAMOND_MCP_PROFILE=compile` restricts the server to existing projects. Local execution only. |
 | 0.1.0 | Internal pre-release, not published. Local execution only. Validated on Diamond 3.14.0.75.0 (Linux). |

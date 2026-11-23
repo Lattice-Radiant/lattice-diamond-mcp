@@ -75,3 +75,29 @@ def test_stdio_server_writes_an_audit_log(fake_exe, ldf_project, tmp_path):
     assert any(c["tool"] == "diamond_compile_project" and "prj_run PAR" in c["command"] for c in commands)
     assert by_event["refused"][0]["command"] == "prj_project close"
     assert all(e["user"] and e["pid"] for e in entries)
+
+
+def test_compile_profile_over_stdio_hides_the_design_creation_tools(fake_exe, tmp_path):
+    async def scenario():
+        params = _params(fake_exe, tmp_path)
+        params.env["DIAMOND_MCP_PROFILE"] = "compile"
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as client:
+                init = await client.initialize()
+                assert "EXISTING Diamond projects only" in (init.instructions or "")
+                tools = {t.name for t in (await client.list_tools()).tools}
+                assert {"create_project", "add_sources", "remove_sources", "diamond_set_target_device"}.isdisjoint(tools)
+                assert {"diamond_open_project", "diamond_compile_project", "diamond_run_tcl", "save_project"} <= tools
+                # Calling a tool that is not registered fails at the MCP layer, whichever way the SDK reports it.
+                try:
+                    gone = await client.call_tool("create_project", {"name": "x", "directory": str(tmp_path),
+                                                                     "device": "LCMXO2-1200HC-4TG100C"})
+                    assert gone.isError, gone
+                except Exception as exc:  # noqa: BLE001 - an MCP error is also a refusal
+                    assert "create_project" in str(exc) or "Unknown tool" in str(exc), exc
+                refused = json.loads((await client.call_tool(
+                    "diamond_run_tcl", {"command": "prj_project new -name x"})).content[0].text)
+                assert not refused["success"] and "Refused" in refused["output"]
+                assert (tmp_path / "stdio-audit.log").read_text().count("refused") >= 1
+
+    asyncio.run(scenario())

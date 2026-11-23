@@ -434,3 +434,38 @@ def test_handshake_reports_this_packages_version_not_the_sdks():
     assert server.mcp._mcp_server.version == ours
     assert server.mcp._mcp_server.create_initialization_options().server_version == ours
     assert ours != importlib.metadata.version("mcp")
+
+
+# ------------------------------------------------------------------ compile profile
+
+COMPILE_PROFILE_REMOVED = {"create_project", "add_sources", "remove_sources", "diamond_set_target_device"}
+
+
+def test_compile_profile_removes_exactly_the_design_creation_tools():
+    assert server._COMPILE_PROFILE_REMOVED_TOOLS == COMPILE_PROFILE_REMOVED
+    assert COMPILE_PROFILE_REMOVED <= EXPECTED_TOOLS
+
+
+@pytest.mark.parametrize("command", [
+    "prj_project new -name x -dev LCMXO2-1200HC-4TG100C",
+    "prj_src add top.v",
+    "  prj_src remove top.v",
+    "prj_dev set -device LFE5U-25F-6BG256C",
+    "set x 1; prj_project new -name y",
+    "puts a\nprj_src add [file join a b.v]",
+])
+def test_compile_profile_refuses_design_changes_through_run_tcl(server_session, monkeypatch, command):
+    monkeypatch.setattr(server, "_PROFILE_NAME", "compile")
+    result = server.diamond_run_tcl(command)
+    assert not result["success"] and "Refused" in result["output"]
+    assert not server_session.is_running  # refused before anything reached Diamond
+
+
+def test_compile_profile_still_runs_other_tcl(server_session, monkeypatch):
+    monkeypatch.setattr(server, "_PROFILE_NAME", "compile")
+    assert server.diamond_run_tcl("expr {2+2}")["output"] == "4"
+    assert "Refused" not in server.diamond_run_tcl("prj_project open x.ldf")["output"]
+
+
+def test_full_profile_does_not_refuse_design_changes(server_session):
+    assert "Refused" not in server.diamond_run_tcl("prj_src add top.v")["output"]
