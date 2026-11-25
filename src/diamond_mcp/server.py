@@ -10,7 +10,7 @@ process). Tools are organised into these groups:
     Session management:  start_diamond, stop_diamond, diamond_get_session_status,
                          detect_diamond_installations, get_diamond_config,
                          configure_diamond, diamond_check_environment
-    Project:             diamond_open_project, diamond_close_project, create_project,
+    Project:             diamond_open_project, diamond_close_project, diamond_create_project,
                          save_project, get_project_info, add_sources,
                          remove_sources, diamond_set_target_device, diamond_set_synthesis_tool,
                          get_strategy_option, set_strategy_option
@@ -81,7 +81,7 @@ _CLOSE_COMMAND_RE = re.compile(r"(?:^|[;\s\[{])prj_project\s+close\b")
 # projects, not for starting new Diamond designs. Default: full (every tool).
 _PROFILE_NAME = os.environ.get("DIAMOND_MCP_PROFILE", "full").strip().lower() or "full"
 _COMPILE_PROFILE_REMOVED_TOOLS: frozenset[str] = frozenset({
-    "create_project", "add_sources", "remove_sources", "diamond_set_target_device",
+    "diamond_create_project", "add_sources", "remove_sources", "diamond_set_target_device",
 })
 _DESIGN_CHANGE_COMMAND_RE = re.compile(
     r"(?:^|[;\s\[{])(?:prj_project\s+new|prj_src\s+(?:add|remove)|prj_dev\s+set)\b"
@@ -193,7 +193,7 @@ def _instructions() -> str:
             "tools, for every Diamond-era device family: " + _DIAMOND_FAMILIES + ", and for any project "
             "stored as a Diamond .ldf file. Radiant, not Diamond, implements " + _RADIANT_FAMILIES + "; "
             "do not open those projects here. "
-            "Typical sequence: diamond_check_environment, diamond_open_project (or create_project), "
+            "Typical sequence: diamond_check_environment, diamond_open_project (or diamond_create_project), "
             "diamond_compile_project or the individual diamond_run_* tools, then get_timing_summary "
             "and get_resource_usage. "
         )
@@ -689,7 +689,7 @@ def diamond_close_project() -> dict:
 
 
 @_tool(title="Create Diamond project", annotations=WRITE_ADDITIVE)
-def create_project(
+def diamond_create_project(
     name: str,
     directory: str,
     device: str,
@@ -698,7 +698,7 @@ def create_project(
     lpf: Optional[str] = None,
 ) -> dict:
     """
-    Create a new project and leave it open. Add sources afterwards with add_sources.
+    Create a new Lattice Diamond project and leave it open. Add sources afterwards with add_sources.
 
     Args:
         name:           Project name; the file is <directory>/<name>.ldf.

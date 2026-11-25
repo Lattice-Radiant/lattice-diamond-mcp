@@ -496,7 +496,7 @@ The Diamond console starts automatically when the first tool needs it.
 
 ### Typical workflow
 
-1. `diamond_open_project` (or `create_project`, then `add_sources`).
+1. `diamond_open_project` (or `diamond_create_project`, then `add_sources`).
 2. `diamond_compile_project` for the whole flow, or `diamond_run_synthesis`, `diamond_run_map`, `diamond_run_par` one at a
    time to inspect each stage.
 3. `get_timing_summary` and `get_resource_usage` for the results.
@@ -549,7 +549,7 @@ Optional parameters are shown in square brackets.
 |---|---|---|
 | `diamond_open_project` | project_path, [implementation] | Open an `.ldf`. Closes any open project first. Reports missing sources under `preflight`. |
 | `diamond_close_project` | none | Close the open project without saving. |
-| `create_project` | name, directory, device, [implementation], [synthesis_tool], [lpf] | Create a project and leave it open. `synthesis_tool` is `lse` (default), `synplify` or `precision`. |
+| `diamond_create_project` | name, directory, device, [implementation], [synthesis_tool], [lpf] | Create a project and leave it open. `synthesis_tool` is `lse` (default), `synplify` or `precision`. |
 | `save_project` | none | Save the open project. |
 | `get_project_info` | [project_path] | Describe a project from its file: device, implementations, top module, sources, strategies, existing reports, missing files. Works without Diamond running. |
 | `add_sources` | files, [implementation], [file_format], [include_paths], [library], [synthesis_only] | Add source files. Relative paths are relative to the project directory. |
@@ -597,7 +597,7 @@ to other devices or settings.
 `diamond_read_report` reads only report and log file types (`.par`, `.twr`, `.mrp`, `.srr`,
 `.srf`, `.log`, `.rpt`, `.pad`, `.drc`, `.txt`, `.htm`, `.html`, `.prf`, `.lpf`, `.sdc`,
 `.tcl`, `.ldf`), and only inside a project that has been opened or queried in the current
-session (`diamond_open_project`, `create_project`, `get_project_info`, `list_reports`,
+session (`diamond_open_project`, `diamond_create_project`, `get_project_info`, `list_reports`,
 `get_timing_summary`, `get_resource_usage` or `diamond_compile_project`): the project folder and its
 implementation folders. A link that leads out of the project, or a file elsewhere on the
 machine, is refused. Files larger than 256 MB are not read. This limits what an AI client can
@@ -616,7 +616,7 @@ in picoseconds (`*_ps` keys).
 ## Behaviour you should know about
 
 - **Closing a project restarts the console.** Diamond's own close command intermittently
-  crashes it, so `diamond_close_project`, and `diamond_open_project` or `create_project` when a project is
+  crashes it, so `diamond_close_project`, and `diamond_open_project` or `diamond_create_project` when a project is
   already open, restart the console instead. This takes a few seconds, discards unsaved
   changes, and clears any Tcl variables you set with `diamond_run_tcl`. Call `save_project`
   first if you changed the project.
@@ -855,7 +855,7 @@ include the `console_log_tail` and `last_exit` in your report.
 | Profile | Tools |
 |---|---|
 | `full` (default) | All 32 tools. |
-| `compile` | Existing projects only. `create_project`, `add_sources`, `remove_sources` and `diamond_set_target_device` are not registered, so a client can neither list nor call them, and `diamond_run_tcl` refuses `prj_project new`, `prj_src add`, `prj_src remove` and `prj_dev set`. The server instructions tell the model to start new designs in Radiant and to use this server only for an existing `.ldf` project or a device that only Diamond implements. |
+| `compile` | Existing projects only. `diamond_create_project`, `add_sources`, `remove_sources` and `diamond_set_target_device` are not registered, so a client can neither list nor call them, and `diamond_run_tcl` refuses `prj_project new`, `prj_src add`, `prj_src remove` and `prj_dev set`. The server instructions tell the model to start new designs in Radiant and to use this server only for an existing `.ldf` project or a device that only Diamond implements. |
 
 The `compile` profile is the one the Lattice Prompt bundle sets: it adds this server for compiling existing Diamond projects, not for starting new Diamond designs. The server enforces the restriction itself, so it does not depend on the model following its instructions. It cannot stop a client from writing an `.ldf` file with its own file tools and opening it; every refused command is recorded in the audit log.
 

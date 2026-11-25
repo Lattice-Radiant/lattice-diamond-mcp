@@ -12,7 +12,7 @@ pytestmark = needs_tclsh
 EXPECTED_TOOLS = {
     "start_diamond", "stop_diamond", "diamond_get_session_status", "detect_diamond_installations",
     "get_diamond_config", "configure_diamond", "diamond_check_environment",
-    "diamond_open_project", "diamond_close_project", "create_project", "save_project", "get_project_info",
+    "diamond_open_project", "diamond_close_project", "diamond_create_project", "save_project", "get_project_info",
     "add_sources", "remove_sources", "diamond_set_target_device", "diamond_set_synthesis_tool",
     "get_strategy_option", "set_strategy_option",
     "diamond_compile_project", "run_flow", "diamond_run_synthesis", "run_translate", "diamond_run_map", "diamond_run_par",
@@ -162,14 +162,14 @@ def test_server_never_sends_prj_project_close(server_session, ldf_project, tmp_p
     monkeypatch.setenv("FAKE_DIAMOND_CLOSE_LOG", str(close_log))
     server.diamond_open_project(str(ldf_project))
     server.diamond_open_project(str(ldf_project))  # open over open
-    server.create_project("other", str(tmp_path), "FAKE-DEV-1PKG")  # create over open
+    server.diamond_create_project("other", str(tmp_path), "FAKE-DEV-1PKG")  # create over open
     server.diamond_close_project()
     server.stop_diamond()
     assert not close_log.exists(), close_log.read_text()
 
 
 def test_create_project(server_session, tmp_path):
-    result = server.create_project("demo", str(tmp_path), "LCMXO3LF-1300C-5TG100C")
+    result = server.diamond_create_project("demo", str(tmp_path), "LCMXO3LF-1300C-5TG100C")
     assert result["success"], result
     assert server_session.current_project.endswith("demo.ldf")
 
@@ -185,7 +185,7 @@ def test_create_project(server_session, tmp_path):
 def test_create_project_validation(server_session, tmp_path, kwargs, fragment):
     args = {"name": "demo", "directory": str(tmp_path), "device": "X"}
     args.update(kwargs)
-    result = server.create_project(**args)
+    result = server.diamond_create_project(**args)
     assert not result["success"] and fragment in result["output"]
 
 
@@ -438,7 +438,7 @@ def test_handshake_reports_this_packages_version_not_the_sdks():
 
 # ------------------------------------------------------------------ compile profile
 
-COMPILE_PROFILE_REMOVED = {"create_project", "add_sources", "remove_sources", "diamond_set_target_device"}
+COMPILE_PROFILE_REMOVED = {"diamond_create_project", "add_sources", "remove_sources", "diamond_set_target_device"}
 
 
 def test_compile_profile_removes_exactly_the_design_creation_tools():
