@@ -51,6 +51,7 @@ from mcp.types import ToolAnnotations
 
 from . import project as prj
 from . import reports
+from . import tool_profile
 from .audit import current_tool
 from .config import (
     get_config_info,
@@ -1328,6 +1329,9 @@ def main(argv: Optional[list[str]] = None) -> None:
         os.environ["DIAMOND_EXE"] = args.diamond_exe
     if args.timeout:
         os.environ["DIAMOND_MCP_TIMEOUT"] = str(args.timeout)
+    # LATTICE_TOOL_PROFILE / LATTICE_TOOL_GROUPS / LATTICE_TOOL_EXTRA (the bundle's tool_profiles.json): serve a subset of
+    # the tools; without them every tool is served.
+    tool_profile.apply(mcp, "lattice-diamond-mcp")
     mcp.run(transport="stdio")
 
 
